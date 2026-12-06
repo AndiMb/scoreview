@@ -6,6 +6,14 @@ All notable changes to ScoreView. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Conversion uses MuseScore 4.7.8 on both paths: scoreview-engine
+  `v4.7.8-engine.1` on the local path and in the browser fallback, the
+  MuseScore 4.7.8 AppImage in the sidecar. A sidecar has to be rebuilt to
+  get it. Scores converted on the local path are converted again the next
+  time they are opened.
+
 ## [1.33.1] – 2026-11-18
 
 ### Fixed
