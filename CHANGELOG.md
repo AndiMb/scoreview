@@ -9,10 +9,14 @@ All notable changes to ScoreView. The format follows
 ### Changed
 
 - Conversion uses MuseScore 4.7.8 on both paths: scoreview-engine
-  `v4.7.8-engine.1` on the local path and in the browser fallback, the
+  `v4.7.8-engine.2` on the local path and in the browser fallback, the
   MuseScore 4.7.8 AppImage in the sidecar. A sidecar has to be rebuilt to
   get it. Scores converted on the local path are converted again the next
-  time they are opened.
+  time they are opened. Display variants are made faster: the phone
+  format of a large choir score takes about 1.4 s instead of 3.6 s. A
+  score with saved parts is no longer laid out a second time after a part
+  is made; in some scores that pass left page 1 nearly empty and pushed
+  its music to page 2.
 - Scores open faster, most of all when switching pieces in a set list:
   - The synthesizer and its SoundFont stay loaded from one score to the
     next instead of being built again for every piece.
