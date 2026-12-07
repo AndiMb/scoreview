@@ -19,6 +19,11 @@ vi.mock('../lib/scoreSync.js', () => ({
 	},
 }))
 
+// Fetching and sanitizing pages is ScorePage's and svgPageLoad's; here only
+// that the first page is started with the status answer.
+const prepareSvgPage = vi.fn()
+vi.mock('../components/svgPageLoad.js', () => ({ prepareSvgPage }))
+
 const { HIDDEN_STEP_MS, useScoreSession } = await import('./useScoreSession.js')
 
 const FILES = {
@@ -57,6 +62,8 @@ function connectHooks(session) {
 			session.clock.value = { isPlaying: () => false }
 		}),
 		updateAutoScroll: vi.fn(),
+		warmSoundFont: vi.fn(),
+		onLoaded: vi.fn(),
 		onError: vi.fn(),
 		sampleTime: vi.fn(),
 		displayTimeMs: () => 900,
@@ -121,6 +128,10 @@ describe('useScoreSession', () => {
 		expect(hooks.useRealPlayer).toHaveBeenCalledWith('mid', 'sf', session.timeline.value)
 		expect(hooks.useSilentClock).not.toHaveBeenCalled()
 		expect(hooks.restoreZoom).toHaveBeenCalled()
+		// Started with the status answer, not after the artifacts.
+		expect(prepareSvgPage).toHaveBeenCalledWith('p1', 0)
+		expect(hooks.warmSoundFont).toHaveBeenCalledWith('sf')
+		expect(hooks.onLoaded).toHaveBeenCalledTimes(1)
 		// Genau eine laufende Schleife.
 		expect(frames.size).toBe(1)
 	})
@@ -193,10 +204,17 @@ describe('useScoreSession', () => {
 		const rect = { page: 0, x: 1, y: 2, w: 3, h: 4 }
 		onCursorChange(rect)
 		expect(session.cursorRect.value).toEqual(rect)
-		// Das Nachfuehren misst den Cursor im DOM - erst nach dem Rendern.
+		// Das Nachfuehren misst den Cursor im DOM - erst nach dem Rendern,
+		// die erste Stelle eines neuen Bildes erst nach dem naechsten Frame.
 		expect(hooks.updateAutoScroll).not.toHaveBeenCalled()
 		await nextTick()
+		expect(hooks.updateAutoScroll).not.toHaveBeenCalled()
+		runFrame()
+		await nextTick()
 		expect(hooks.updateAutoScroll).toHaveBeenLastCalledWith(rect, false)
+		onCursorChange(rect)
+		await nextTick()
+		expect(hooks.updateAutoScroll).toHaveBeenCalledTimes(2)
 		expect(session.cursorForced.value).toBe(false)
 		session.forceAutoScrollFor(60_000)
 		onCursorChange(rect)

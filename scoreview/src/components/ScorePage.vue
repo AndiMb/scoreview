@@ -252,11 +252,11 @@
 </template>
 
 <script>
-import axios from '@nextcloud/axios'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ScoreDrawings from './ScoreDrawings.vue'
 import ScoreStamps from './ScoreStamps.vue'
 import { translate } from '../l10n.js'
+import { afterPaint } from '../lib/afterPaint.js'
 import { placeCountLabels } from '../lib/countLayout.js'
 import { formatCents } from '../lib/intonation.js'
 import { labelScale, noteNameTexts, placeNoteLabels } from '../lib/noteLabelLayout.js'
@@ -264,14 +264,14 @@ import { nameOf } from '../lib/noteNames.js'
 import { hitNotehead, matchNoteheads } from '../lib/noteSpellingIndex.js'
 import { emptyPageDom, forgetSpellings } from '../lib/pageDom.js'
 import { bandStyle, cursorBands, percentStyle, percentX, percentY, stackNoteTexts } from '../lib/pageGeometry.js'
-import { BASE_PAGE_WIDTH_PX, parseSvgSizeMm, parseViewBox } from '../lib/scoreLayout.js'
+import { BASE_PAGE_WIDTH_PX } from '../lib/scoreLayout.js'
 import { canMapStavesToParts, groupBandsIntoSystems, partOfStaff, staffOfPart, stavesOfPart } from '../lib/staffBands.js'
 import { systemOf } from '../lib/stampLayout.js'
 import { buildNoteIndex, buildSegmentIndex, pickNoteheads, setHighlight } from '../lib/svgIndex.js'
-import { sanitizeSvgPage } from '../lib/svgSanitizer.js'
 import { yieldToMain } from '../lib/yieldToMain.js'
 import { createScoreFrame } from './scorePageFrame.js'
-import { cachedSvgPage, cacheSvgPage, staffBandsOf, svgPageCacheGeneration } from './svgPageCache.js'
+import { cachedSvgPage, staffBandsOf } from './svgPageCache.js'
+import { loadSvgPage, svgPageKey } from './svgPageLoad.js'
 
 // Wie weit der Zeiger zwischen pointerdown und click wandern darf, damit es
 // noch als Klick gilt. Grosszuegig genug fuer das Zittern eines
@@ -854,12 +854,14 @@ export default {
 			this.relayoutNoteLabels()
 		},
 
+		// Both arrive while a score loads - after the first picture, as in
+		// indexSpellings().
 		countOfElid() {
-			this.updateCountLabels()
+			this.labelsAfterPaint()
 		},
 
 		countStaves() {
-			this.updateCountLabels()
+			this.labelsAfterPaint()
 		},
 
 		zoom() {
@@ -931,6 +933,7 @@ export default {
 		this.loadObserver?.disconnect()
 		this.unloadObserver?.disconnect()
 		clearTimeout(this.tapTimer)
+		this.cancelLabels?.()
 		this.frame?.destroy()
 		this.frame = null
 		this.svgRoot = null
@@ -944,8 +947,34 @@ export default {
 		 */
 		indexSpellings() {
 			forgetSpellings(this.dom)
-			this.relayoutNoteLabels()
-			this.updateCountLabels()
+			this.dom.labelLayouts.clear()
+			this.dom.labelScaleKey = null
+			this.labelsAfterPaint()
+		},
+
+		/**
+		 * Note names and beat counts placed anew - after the first picture.
+		 */
+		labelsAfterPaint() {
+			if (this.printSheet) {
+				// A sheet is printed as soon as it stands - with its labels.
+				this.updateNoteLabels()
+				this.updateCountLabels()
+				return
+			}
+			// After the first picture: the labels need the noteheads' boxes
+			// (measuredNoteItems()), and getBBox() while the pages are still
+			// going in forced a style recalculation of the whole page each
+			// time - in Files at 4x CPU throttling ~800 ms for one score.
+			// Measured after the paint, the boxes are read from the layout the
+			// frame already made (lib/afterPaint.js). The labels follow a
+			// frame later.
+			this.cancelLabels?.()
+			this.cancelLabels = afterPaint(() => {
+				this.cancelLabels = null
+				this.updateNoteLabels()
+				this.updateCountLabels()
+			})
 		},
 
 		/**
@@ -1141,23 +1170,12 @@ export default {
 			this.loading = true
 			this.loadError = ''
 			try {
-				const key = `${this.svgUrl}|${this.pageIndex}`
-				let page = cachedSvgPage(key)
+				let page = cachedSvgPage(svgPageKey(this.svgUrl, this.pageIndex))
 				if (!page) {
-					const generation = svgPageCacheGeneration()
-					const res = await axios.get(this.svgUrl, { responseType: 'text' })
-					// Der Praefix macht die Glyph-Kennungen dieser Seite im
-					// Dokument eindeutig - ohne ihn greift die zweite Seite auf
-					// die Glyphen der ersten zu, solange beide geladen sind
-					// (siehe namespaceIds()).
-					const { markup, source } = sanitizeSvgPage(res.data, `p${this.pageIndex}-`)
-					page = {
-						viewBox: parseViewBox(res.data),
-						sizeMm: parseSvgSizeMm(res.data),
-						markup,
-						source,
-					}
-					cacheSvgPage(key, page, generation)
+					// Possibly fetched already - the session starts the first
+					// page with the status answer, a set list the next piece's
+					// (svgPageLoad.js).
+					page = await loadSvgPage(this.svgUrl, this.pageIndex)
 					// Sanitizing was one long stretch; a tap or a frame goes
 					// first before the page is put in.
 					await yieldToMain()

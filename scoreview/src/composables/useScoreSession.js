@@ -1,4 +1,5 @@
 import { computed, getCurrentScope, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { prepareSvgPage } from '../components/svgPageLoad.js'
 import { groupRectsByPage } from '../lib/scoreLayout.js'
 import { createScoreSync } from '../lib/scoreSync.js'
 import { createWakeWindow } from '../lib/timeLoopWake.js'
@@ -149,6 +150,10 @@ export function useScoreSession() {
 	 * @param {() => void} deps.destroyMetronome
 	 * @param {() => void} deps.destroyPlayback
 	 * @param {() => void} deps.stopZoomObserver
+	 * @param {(soundFontUrl: string) => void} [deps.warmSoundFont] start
+	 *   fetching the SoundFont now, if a player will need it
+	 * @param {() => void} [deps.onLoaded] the score stands and sounds - a set
+	 *   list prepares its next piece then
 	 * @param {() => boolean} [deps.isFollowing] the display hangs on the
 	 *   leader's time ("Folgt mir") - the loop has to keep running
 	 */
@@ -170,6 +175,18 @@ export function useScoreSession() {
 	async function load({ files, soundFontUrl, renderer, canReconvert: mayReconvert, canWriteFolder: mayWrite }) {
 		const mine = generation
 		const stale = () => mine !== generation
+		// Everything whose address is known now starts now, beside the three
+		// JSON artifacts: the first page (fetched and sanitized once,
+		// svgPageLoad.js - the ScorePage mounted later takes it from there)
+		// and the SoundFont. Before, the page waited for the artifacts and a
+		// render, the SoundFont for the zoom as well - one round trip after
+		// another on a phone's network.
+		if (files.pages?.length > 0) {
+			prepareSvgPage(files.pages[0], 0)
+		}
+		if (soundFontUrl) {
+			hooks.warmSoundFont?.(soundFontUrl)
+		}
 		try {
 			const { timeline: notes, measures, meta } = await loadPictureArtifacts(files)
 			if (stale()) {
@@ -228,6 +245,7 @@ export function useScoreSession() {
 			startSync(timeline.value)
 
 			pumpTimeDisplay()
+			hooks.onLoaded?.()
 		} catch (err) {
 			if (stale()) {
 				return
@@ -243,10 +261,26 @@ export function useScoreSession() {
 	 * @param {object} notes timing.json as built by buildTimeline()
 	 */
 	function startSync(notes) {
+		// The first position on a new picture is followed after the next
+		// frame, not after the next render: right then the pages are still
+		// going in, and measuring the cursor forced a style recalculation of
+		// the whole page in the middle of that (measured in Files at 4x CPU
+		// throttling: ~370 ms), which the browser then did again for the
+		// frame. Later positions keep the render's pace.
+		let first = true
 		sync = createScoreSync(notes, (rect) => {
 			const force = Date.now() < forceScrollUntil
 			cursorForced.value = force
 			cursorRect.value = rect
+			if (first) {
+				first = false
+				requestAnimationFrame(() => nextTick(() => {
+					if (cursorRect.value) {
+						hooks.updateAutoScroll(cursorRect.value, Date.now() < forceScrollUntil)
+					}
+				}))
+				return
+			}
 			// Nachführen statt nur beim Seitenwechsel zu springen. Nach
 			// einem Sprung der Leitung auch dann, wenn gerade von Hand
 			// geblaettert wurde: Blaettern loest das Folgen nicht, der

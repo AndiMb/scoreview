@@ -148,13 +148,17 @@ export default {
 	// Auffuehrungsmodus, der Versuch in breiter Gestalt). Die Slots rendern
 	// hier, ihre Abhaengigkeiten zaehlen also zu dieser Komponente - und der
 	// ResizeObserver meldet sich nur, wenn sich die GROESSE des Streifens
-	// aendert, nicht sein Inhalt. Gemessen wird nach dem Rendern und vor dem
-	// Zeichnen.
+	// aendert, nicht sein Inhalt. Gemessen wird im naechsten Frame vor dem
+	// Zeichnen, einmal fuer alle Neurenderungen bis dahin: Direkt in updated()
+	// gelesen, erzwang scrollWidth mitten im Aufbau einer Partitur eine
+	// Stilberechnung der ganzen Seite (in Files bei 4x CPU-Drosselung
+	// gemessen: ~390 ms), und waehrend des Ladens rendert die Leiste oft neu.
 	updated() {
-		this.reportOverflow()
+		this.scheduleOverflow()
 	},
 
 	beforeUnmount() {
+		cancelAnimationFrame(this.overflowFrame)
 		this.setTransportEl(null)
 		this.setBarEl(null)
 	},
@@ -221,6 +225,16 @@ export default {
 		 * Der Suchlauf gibt vorher bis auf seine Mindestbreite nach,
 		 * ueberlaufen heisst also wirklich: kein Platz mehr.
 		 */
+		scheduleOverflow() {
+			if (this.overflowFrame) {
+				return
+			}
+			this.overflowFrame = requestAnimationFrame(() => {
+				this.overflowFrame = 0
+				this.reportOverflow()
+			})
+		},
+
 		reportOverflow() {
 			const el = this.transportEl
 			if (!el) {

@@ -153,7 +153,15 @@ export function useScoreVariant(deps) {
 		&& deps.meta() !== null
 		&& !phoneHintDismissed.value
 		&& format.value === 'orig'
-		&& (deps.viewportWidth?.() ?? window.innerWidth) < NARROW_PX)
+		&& narrow(deps.viewportWidth?.() ?? window.innerWidth))
+
+	/**
+	 * @param {number} width 0 while not known yet (useViewportWidth.js)
+	 * @return {boolean}
+	 */
+	function narrow(width) {
+		return width > 0 && width < NARROW_PX
+	}
 
 	function answerPhoneOffer(accept) {
 		phoneHintDismissed.value = true

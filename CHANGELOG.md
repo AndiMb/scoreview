@@ -13,6 +13,20 @@ All notable changes to ScoreView. The format follows
   MuseScore 4.7.8 AppImage in the sidecar. A sidecar has to be rebuilt to
   get it. Scores converted on the local path are converted again the next
   time they are opened.
+- Scores open faster, most of all when switching pieces in a set list:
+  - The synthesizer and its SoundFont stay loaded from one score to the
+    next instead of being built again for every piece.
+  - While one piece of a set list is open, the next is made ready in quiet
+    moments: its data and first two pages are fetched and prepared ahead.
+  - The first page and the SoundFont start loading as soon as the score's
+    status is known, beside the other data instead of after it.
+  - Fewer forced layout passes while a score opens; they are expensive
+    inside the Files app.
+
+  Measured on a throttled phone profile, the first page of the next piece
+  appears about a third sooner (3.6 s to 2.4 s). The time until playback is
+  ready changes little: most of it is spent restyling the Files page around
+  the viewer.
 
 ## [1.33.1] – 2026-11-18
 

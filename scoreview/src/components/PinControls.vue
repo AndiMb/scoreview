@@ -48,11 +48,18 @@
 
 <script>
 import { generateUrl } from '@nextcloud/router'
+import { defineAsyncComponent } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import { translate } from '../l10n.js'
+
+// Lazily: the module reads getComputedStyle(document.body) when it is
+// evaluated, and this component is part of the viewer's bar - so it was
+// evaluated while a score was being mounted and forced a style
+// recalculation of the whole page (measured in Files at 4x CPU throttling:
+// ~390 ms), for a bar shown only while pinning a score for offline use.
+const NcProgressBar = defineAsyncComponent(() => import(/* webpackChunkName: "nc-progress-bar" */ '@nextcloud/vue/components/NcProgressBar'))
 
 export default {
 	name: 'PinControls',

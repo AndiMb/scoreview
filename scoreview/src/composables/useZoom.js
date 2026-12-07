@@ -449,6 +449,18 @@ export function useZoom({ rootEl, scrollEl, spread = () => false, onWidth = () =
 	 */
 	function restore() {
 		if (chosen.value === 'width') {
+			if (rootEl()?.querySelector('.scoreview-body') && typeof ResizeObserver !== 'undefined') {
+				// Left to the viewport observer the caller starts next
+				// (useScoreSession.load(): restore(), then observeViewport()):
+				// its first notice comes after the browser's own layout, before
+				// the paint, and applies the width there. Reading clientWidth
+				// here, right after the new pages went in, forced a style
+				// recalculation of the whole document - measured in Files at
+				// 4x CPU throttling: ~450 ms, for a width the observer delivers
+				// a moment later for free.
+				followsWidth.value = true
+				return
+			}
 			applyPreset('width')
 		} else if (chosen.value !== null) {
 			if (Object.keys(pageDimensions.value).length > 0) {

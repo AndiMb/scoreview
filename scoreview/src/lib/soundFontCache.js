@@ -1,8 +1,9 @@
 // Der SoundFont im Speicher der Seite - rein, ohne fetch und ohne
 // AudioContext, damit sich Teilen, Abbrechen und Fehler testen lassen.
 //
-// Warum ueberhaupt: Beim Stueckwechsel einer Setliste baut der Viewer seinen
-// AudioContext neu auf (usePlayback.reset). Der SoundFont ist aber derselbe,
+// Warum ueberhaupt: Wo der geparkte Synthesizer des vorigen Stuecks nicht
+// mehr da ist (lib/player.js, parkRig()), baut der Viewer seinen AudioContext
+// neu auf, und der Export rendert eigens. Der SoundFont ist aber derselbe,
 // rund 40 MB - ein Neuladen je Stueck kostete im Konzert Sekunden und auf dem
 // Telefon Datenvolumen. Der Eintrag lebt so lange wie die Seite; in Files ist
 // das bis zum naechsten Neuladen. 40 MB Arbeitsspeicher sind dafuer der Preis,
@@ -26,6 +27,7 @@
 /**
  * @return {{
  *   get: (key: string, start: (report: (percent: number) => void) => {promise: Promise<ArrayBuffer>, abort: () => void}, onProgress?: (percent: number) => void) => Promise<ArrayBuffer>,
+ *   prefetch: (key: string, start: (report: (percent: number) => void) => {promise: Promise<ArrayBuffer>, abort: () => void}) => void,
  *   abort: (key: string) => void,
  *   has: (key: string) => boolean,
  *   clear: () => void,
@@ -48,6 +50,36 @@ export function createSoundFontCache() {
 	 * @return {Promise<ArrayBuffer>} eine eigene Kopie
 	 */
 	function get(key, start, onProgress = () => {}) {
+		const own = ensure(key, start)
+		if (!own.done) {
+			onProgress(own.percent)
+			own.listeners.add(onProgress)
+		}
+		return own.promise.then((bytes) => bytes.slice(0), (err) => {
+			own.listeners.delete(onProgress)
+			throw err
+		})
+	}
+
+	/**
+	 * Starts the fetch without taking a copy - for whoever knows early that
+	 * the SoundFont will be needed. A later get() joins it.
+	 *
+	 * @param {string} key
+	 * @param {(report: (percent: number) => void) => {promise: Promise<ArrayBuffer>, abort: () => void}} start
+	 */
+	function prefetch(key, start) {
+		ensure(key, start)
+	}
+
+	/**
+	 * The entry for this address, started if there is none.
+	 *
+	 * @param {string} key
+	 * @param {(report: (percent: number) => void) => {promise: Promise<ArrayBuffer>, abort: () => void}} start
+	 * @return {object}
+	 */
+	function ensure(key, start) {
 		if (!entry || entry.key !== key) {
 			entry?.abort()
 			const own = { key, listeners: new Set(), percent: 0, done: false }
@@ -63,15 +95,7 @@ export function createSoundFontCache() {
 				own.listeners.clear()
 			}, () => drop(own))
 		}
-		const own = entry
-		if (!own.done) {
-			onProgress(own.percent)
-			own.listeners.add(onProgress)
-		}
-		return own.promise.then((bytes) => bytes.slice(0), (err) => {
-			own.listeners.delete(onProgress)
-			throw err
-		})
+		return entry
 	}
 
 	/**
@@ -90,6 +114,7 @@ export function createSoundFontCache() {
 
 	return {
 		get,
+		prefetch,
 		abort,
 		has: (key) => !!entry && entry.key === key && entry.done,
 		clear: () => {

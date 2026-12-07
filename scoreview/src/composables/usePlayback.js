@@ -24,6 +24,13 @@ const t = (text, vars) => translate('scoreview', text, vars)
 
 /** @type {?Promise<typeof import('../lib/player.js')>} */
 let playerModule = null
+/**
+ * The same module once it is there - a parked rig (lib/player.js) can only
+ * exist after that, so asking needs no await.
+ *
+ * @type {?typeof import('../lib/player.js')}
+ */
+let loadedPlayerModule = null
 
 /**
  * The real player (lib/player.js) with spessasynth, as a chunk of its own:
@@ -37,7 +44,10 @@ let playerModule = null
  * @return {Promise<typeof import('../lib/player.js')>}
  */
 export function preloadPlayer() {
-	playerModule ??= import(/* webpackChunkName: "player" */ '../lib/player.js').catch((err) => {
+	playerModule ??= import(/* webpackChunkName: "player" */ '../lib/player.js').then((module) => {
+		loadedPlayerModule = module
+		return module
+	}, (err) => {
 		playerModule = null
 		throw err
 	})
@@ -67,9 +77,10 @@ const SOUNDFONT_BUSY_RETRIES = 12
 const MIN_TEMPO_FACTOR = 0.5
 const MAX_TEMPO_FACTOR = 1.5
 
-// Auf Modulebene, nicht je Viewer: Der Stueckwechsel einer Setliste baut
-// den AudioContext neu auf, und selbst ein neu geoeffneter Viewer auf
-// derselben Seite soll die ~40 MB nicht noch einmal laden (E11,
+// Auf Modulebene, nicht je Viewer: Ist kein geparkter Synthesizer mehr da
+// (lib/player.js, parkRig() - seine Frist lief ab), baut der naechste Player
+// neu auf, und selbst ein neu geoeffneter Viewer auf derselben Seite soll die
+// ~40 MB nicht noch einmal laden; der Export rendert ebenfalls daraus (E11,
 // lib/soundFontCache.js).
 const soundFontCache = createSoundFontCache()
 
@@ -288,6 +299,40 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 	}
 
 	/**
+	 * How soundFontCache starts the fetch of this SoundFont.
+	 *
+	 * @param {string} url
+	 * @return {(report: (percent: number) => void) => {promise: Promise<ArrayBuffer>, abort: () => void}}
+	 */
+	function startSoundFont(url) {
+		return (report) => {
+			const controller = new AbortController()
+			return {
+				promise: fetchSoundFont(url, controller.signal, report),
+				abort: () => controller.abort(),
+			}
+		}
+	}
+
+	/**
+	 * Starts fetching the SoundFont before the player is built - the session
+	 * calls this with the status answer (useScoreSession.load), so the
+	 * longest download runs beside the artifacts and pages instead of after
+	 * them. useRealPlayer() joins the same fetch (lib/soundFontCache.js).
+	 * Nothing to do when the previous score's synthesizer is parked with it.
+	 *
+	 * @param {string} url
+	 */
+	function warmSoundFont(url) {
+		if (loadedPlayerModule?.hasSpareRig(url)) {
+			return
+		}
+		// Errors are not kept (soundFontCache.js): the player asks again and
+		// reports what went wrong.
+		soundFontCache.prefetch(url, startSoundFont(url))
+	}
+
+	/**
 	 * @param {string} midiUrl
 	 * @param {string} soundFontUrl
 	 * @param {object} timeline Rückfall-Zeitachse für den stummen Modus
@@ -304,19 +349,18 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 			// Stueckwechsel mitten im Laden bricht ihn nicht ab, das naechste
 			// Stueck wartet auf denselben (lib/soundFontCache.js). Abbrechen
 			// kann nur „ohne Ton weiter" (skipSoundFontLoad).
-			const [midiRes, soundFontBuffer, { createPlayer }] = await Promise.all([
+			const loadSoundFont = () => soundFontCache.get(soundFontUrl, startSoundFont(soundFontUrl), (percent) => {
+				if (current()) {
+					soundFontLoadPercent.value = percent
+				}
+			})
+			// The previous score's synthesizer still holds this SoundFont
+			// (lib/player.js, parkRig()): then neither fetch nor copy it.
+			// Otherwise started now, beside the MIDI and the player chunk.
+			const soundFontBuffer = loadedPlayerModule?.hasSpareRig(soundFontUrl) ? null : loadSoundFont()
+			soundFontBuffer?.catch(() => {})
+			const [midiRes, { createPlayer }] = await Promise.all([
 				axios.get(midiUrl, { responseType: 'arraybuffer' }),
-				soundFontCache.get(soundFontUrl, (report) => {
-					const controller = new AbortController()
-					return {
-						promise: fetchSoundFont(soundFontUrl, controller.signal, report),
-						abort: () => controller.abort(),
-					}
-				}, (percent) => {
-					if (current()) {
-						soundFontLoadPercent.value = percent
-					}
-				}),
 				preloadPlayer(),
 			])
 			if (!current()) {
@@ -326,7 +370,11 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 			// bekommt: Er reicht es an sein Worklet weiter, und ein dabei
 			// uebertragener Puffer waere hier danach leer.
 			midiData.value = midiRes.data.slice(0)
-			const player = await createPlayer(midiRes.data, soundFontBuffer, WORKLET_URL)
+			const player = await createPlayer(midiRes.data, {
+				key: soundFontUrl,
+				// The parked rig may have gone meanwhile (its time ran out).
+				load: () => soundFontBuffer ?? loadSoundFont(),
+			}, WORKLET_URL)
 			if (!current()) {
 				player.destroy?.()
 				return
@@ -810,6 +858,7 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 		setProgram,
 		sampleTime,
 		destroy,
+		warmSoundFont,
 		reset,
 	}
 }

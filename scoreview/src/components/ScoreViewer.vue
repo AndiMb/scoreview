@@ -172,7 +172,7 @@
 <script>
 import { getLanguage } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { computed, defineAsyncComponent, getCurrentInstance, inject, nextTick, provide, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, getCurrentInstance, inject, nextTick, onScopeDispose, provide, reactive, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import Close from 'vue-material-design-icons/Close.vue'
@@ -184,6 +184,7 @@ import SetlistBar from './SetlistBar.vue'
 import ViewerBar from './ViewerBar.vue'
 import ViewerPanels from './ViewerPanels.vue'
 import { forward } from '../composables/forward.js'
+import { createNextPiecePrep } from '../composables/nextPiecePrep.js'
 import { useAnnotations } from '../composables/useAnnotations.js'
 import { useAutoScroll } from '../composables/useAutoScroll.js'
 import { useBandZoom } from '../composables/useBandZoom.js'
@@ -221,6 +222,7 @@ import { useStartTone } from '../composables/useStartTone.js'
 import { useTuner } from '../composables/useTuner.js'
 import { PANELS, useViewerPanels } from '../composables/useViewerPanels.js'
 import { useViewerPreferences } from '../composables/useViewerPreferences.js'
+import { useViewportWidth } from '../composables/useViewportWidth.js'
 import { useWaitMode } from '../composables/useWaitMode.js'
 import { useWakeLock } from '../composables/useWakeLock.js'
 import { useZoom } from '../composables/useZoom.js'
@@ -241,6 +243,7 @@ import { channelsOfPart } from '../lib/panLayout.js'
 import { keyByElid } from '../lib/scoreFacts.js'
 import { measureAt } from '../lib/scoreLayout.js'
 import { revealsCursor } from '../lib/scrollPlan.js'
+import { nextIndex } from '../lib/setlistNav.js'
 import { visibleSharedRecordings } from '../lib/sharedRecordings.js'
 import { createStaffMappingReports } from '../lib/staffMappingReports.js'
 import { clearSvgPageCache } from './svgPageCache.js'
@@ -477,7 +480,11 @@ export default {
 		// notation transposed with the sound. Which one is wanted comes from
 		// here; where it is made, from useConversionStatus.
 		// reactive(): the template and the options API read its refs unwrapped.
+		// Read through a ResizeObserver, not window.innerWidth: see
+		// useViewportWidth.js for what such a read costs while mounting.
+		const viewportWidth = useViewportWidth()
 		const variant = reactive(useScoreVariant({
+			viewportWidth: () => viewportWidth.value,
 			fileId: () => activeFileId.value,
 			meta: () => scoreMeta.value,
 			myPartId: () => myPart.myPartId.value,
@@ -1098,8 +1105,23 @@ export default {
 		watch(() => recorder.phase.value, (phase) => (phase === 'starting' || phase === 'recording') && waitMode.stop())
 		watch(() => follow.following.value, (following) => following && waitMode.stop())
 
+		// The next piece of an open set list, made ready once the current one
+		// stands (composables/nextPiecePrep.js).
+		const nextPiece = createNextPiecePrep()
+		onScopeDispose(nextPiece.cancel)
+
 		session.connect({
 			applyMetadata: playback.applyMetadata,
+			warmSoundFont: playback.warmSoundFont,
+			onLoaded: () => {
+				const i = setlist.active.value ? nextIndex(setlist.entries.value, setlist.index.value ?? -1) : null
+				const next = i === null ? null : setlist.entries.value[i]?.fileId
+				if (next !== null && next !== undefined && String(next) !== String(activeFileId.value)) {
+					nextPiece.prepare(next)
+				} else {
+					nextPiece.cancel()
+				}
+			},
 			loadAnnotations: annotations.load,
 			ensureMidi: scoreFacts.ensureMidi,
 			restoreZoom: zoomApi.restore,
@@ -1338,6 +1360,7 @@ export default {
 		return {
 			...shared,
 			...parts,
+			viewportWidth,
 			scoreFollower: reactive(scoreFollower),
 			followerStatus,
 			mediaSession,
@@ -1483,7 +1506,15 @@ export default {
 		// sends to the document as well.
 		document.addEventListener('keydown', this.onKeydown)
 		this.bar.observe()
-		this.viewerWidth = window.innerWidth
+		// The first width known (useViewportWidth.js), then no longer -
+		// "beim Oeffnen", as the band offer wants it.
+		const stopWidth = this.$watch(() => this.viewportWidth, (width) => {
+			if (width > 0) {
+				this.viewerWidth = width
+				// Deferred: on an immediate run the handle does not exist yet.
+				queueMicrotask(() => stopWidth())
+			}
+		}, { immediate: true })
 		this.mediaSession.setHandlers({
 			play: () => !this.playback.isPlaying && this.performance.can('play') && this.playback.toggle(),
 			pause: () => this.playback.isPlaying && this.performance.can('play') && this.playback.toggle(),

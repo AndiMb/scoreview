@@ -26,6 +26,33 @@ function steuerbarerAbruf() {
 const bytes = (...werte) => new Uint8Array(werte).buffer
 
 describe('createSoundFontCache', () => {
+	it('prefetch starts the fetch once, and a later get joins it', async () => {
+		const cache = createSoundFontCache()
+		const abruf = steuerbarerAbruf()
+		cache.prefetch('/sf', abruf.start)
+		cache.prefetch('/sf', abruf.start)
+		expect(abruf.starts).toBe(1)
+		const spaeter = cache.get('/sf', abruf.start)
+		abruf.resolve(bytes(4, 5))
+		expect(new Uint8Array(await spaeter)).toEqual(new Uint8Array([4, 5]))
+		expect(abruf.starts).toBe(1)
+	})
+
+	it('a failed prefetch is forgotten and raises nothing', async () => {
+		const cache = createSoundFontCache()
+		const abruf = steuerbarerAbruf()
+		cache.prefetch('/sf', abruf.start)
+		abruf.reject(new Error('weg'))
+		await Promise.resolve()
+		await Promise.resolve()
+		expect(cache.has('/sf')).toBe(false)
+		const zweiter = steuerbarerAbruf()
+		const neu = cache.get('/sf', zweiter.start)
+		zweiter.resolve(bytes(1))
+		await neu
+		expect(zweiter.starts).toBe(1)
+	})
+
 	it('laedt einmal und gibt jedem eine eigene Kopie', async () => {
 		const cache = createSoundFontCache()
 		const abruf = steuerbarerAbruf()

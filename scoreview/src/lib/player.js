@@ -36,21 +36,133 @@ const TONE_MAX_MS = 8000
 const SONG_LOAD_TIMEOUT_MS = 30_000
 
 /**
- * @param {ArrayBuffer} midiArrayBuffer
- * @param {ArrayBuffer} soundFontArrayBuffer
- * @param {string} workletUrl address of spessasynth's AudioWorklet processor
- *   (workletUrl.js) - passed in, so this module needs no Nextcloud router
+ * How long a parked rig waits for the next score once nobody uses it. A set
+ * list hands it on at once; this covers closing one score in Files and
+ * opening the next - in a concert, seconds apart. A suspended context costs
+ * no audio processing while it waits, only the memory of the SoundFont.
  */
-export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workletUrl) {
-	// Read before the sequencer gets the buffer - see startTone.js.
-	const setUpChannels = channelsSetUp(midiArrayBuffer)
+const SPARE_KEEP_MS = 120_000
+
+/**
+ * The audio rig of the last score, parked for the next one - or null.
+ *
+ * Measured on a set list switch at 4x CPU throttling: a new AudioContext,
+ * loading the worklet module (743 KB) and copying, transferring and parsing
+ * the 40 MB SoundFont again cost 1.1-1.9 s between "pages shown" and
+ * "sound ready", for a synthesizer that ends up exactly as it was. Kept per
+ * page, keyed by the SoundFont's address: a different SoundFont is a
+ * different rig. At most one is parked, so a tab never holds more than two
+ * AudioContexts (the playing one does not exist while this one waits).
+ *
+ * @type {?{key: string, context: AudioContext, synth: object, sequencer: object, master: GainNode, panners: Array, locked: Set<string>, presetLocked: Set<number>, timer: ?number}}
+ */
+let spare = null
+
+/**
+ * Whether createPlayer() would reuse a parked rig for this SoundFont - the
+ * caller then need not fetch (or copy) the SoundFont at all.
+ *
+ * @param {string} key the SoundFont's address
+ * @return {boolean}
+ */
+export function hasSpareRig(key) {
+	return spare !== null && spare.key === key && spare.context.state !== 'closed'
+}
+
+/** Closes a parked rig now - the viewer is gone, or another SoundFont came. */
+export function releaseSpareRig() {
+	if (spare === null) {
+		return
+	}
+	const rig = spare
+	spare = null
+	clearTimeout(rig.timer)
+	closeRig(rig)
+}
+
+/**
+ * Parks a rig for the next score, back in the state a new one starts in:
+ * nothing sounding, no locks (setController(), setProgram()), controllers
+ * and programs reset, full accompaniment gain, normal speed.
+ *
+ * @param {object} rig
+ * @param {number} keepMs
+ */
+function parkRig(rig, keepMs) {
+	releaseSpareRig()
+	try {
+		const { synth, sequencer } = rig
+		sequencer.pause()
+		sequencer.playbackRate = 1
+		sequencer.eventHandler.removeEvent('timeChange', 'scoreview-player-time')
+		sequencer.eventHandler.removeEvent('songChange', 'scoreview-player-init')
+		synth.stopAll(true)
+		// Unlock first: a locked controller or program survives reset() -
+		// that is what the locks are for (see setController()).
+		for (const entry of rig.locked) {
+			const [channel, controller] = entry.split(':').map(Number)
+			synth.midiChannels?.[channel]?.lockController(controller, false)
+		}
+		for (const channel of rig.presetLocked) {
+			synth.midiChannels?.[channel]?.setSystemParameter('presetLock', false)
+		}
+		rig.locked.clear()
+		rig.presetLocked.clear()
+		synth.reset()
+		// Transposition and reference pitch are system parameters, which
+		// reset() is not documented to touch. The next score sets its own
+		// (setTranspose(), setReferencePitch()); until it does, it must not
+		// sound in the previous score's key or tuning.
+		synth.setSystemParameter('keyShift', 0)
+		synth.setSystemParameter('fineTune', 0)
+		rig.master.gain.cancelScheduledValues(0)
+		rig.master.gain.value = 1
+		rig.panners.forEach((path) => path.panner.pan.setValueAtTime(0, 0))
+		rig.context.suspend().catch(() => {})
+	} catch {
+		// A rig that does not reset cleanly is not worth keeping.
+		closeRig(rig)
+		return
+	}
+	rig.timer = setTimeout(() => {
+		if (spare === rig) {
+			releaseSpareRig()
+		}
+	}, keepMs)
+	spare = rig
+}
+
+/** @param {object} rig */
+function closeRig(rig) {
+	try {
+		rig.synth?.disconnect(rig.master)
+		rig.panners.forEach((path) => {
+			path.panner.disconnect()
+			path.inverter.disconnect()
+		})
+		rig.master?.disconnect()
+	} catch {
+		// Closing the context below releases everything anyway.
+	}
+	rig.context.close().catch(() => {})
+}
+
+/**
+ * Context, worklet, synthesizer with the SoundFont, sequencer and the output
+ * chain - everything of the player that does not depend on the score.
+ *
+ * @param {string} key
+ * @param {ArrayBuffer} soundFontArrayBuffer
+ * @param {string} workletUrl
+ * @return {Promise<object>}
+ */
+async function buildRig(key, soundFontArrayBuffer, workletUrl) {
 	const context = new AudioContext()
 	// Scheitert der Aufbau irgendwo dazwischen (Worklet nicht ladbar,
-	// SoundFont kaputt, MIDI unlesbar), gehoert der Kontext niemandem mehr -
+	// SoundFont kaputt), gehoert der Kontext niemandem mehr -
 	// ohne das close() hielte der Tab ihn samt Audio-Thread bis zum Schliessen,
 	// und Browser deckeln die Zahl gleichzeitiger AudioContexts.
 	let synth
-	let sequencer
 	let master
 	const panners = []
 	try {
@@ -90,25 +202,56 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 		}
 		await synth.soundBankManager.addSoundBank(soundFontArrayBuffer, 'main')
 		await synth.isReady
+		const sequencer = new Sequencer(synth, { skipToFirstNoteOn: false })
+		return { key, context, synth, sequencer, master, panners, locked: new Set(), presetLocked: new Set(), timer: null }
+	} catch (err) {
+		context.close().catch(() => {})
+		throw err
+	}
+}
 
-		sequencer = new Sequencer(synth, { skipToFirstNoteOn: false })
-		sequencer.loadNewSongList([{ binary: midiArrayBuffer }])
+/**
+ * @param {ArrayBuffer} midiArrayBuffer
+ * @param {{key: string, load: () => Promise<ArrayBuffer>}} soundFont the
+ *   SoundFont's address and how to get its bytes - only called when no
+ *   parked rig for that address can be reused (hasSpareRig())
+ * @param {string} workletUrl address of spessasynth's AudioWorklet processor
+ *   (workletUrl.js) - passed in, so this module needs no Nextcloud router
+ */
+export async function createPlayer(midiArrayBuffer, soundFont, workletUrl) {
+	// Read before the sequencer gets the buffer - see startTone.js.
+	const setUpChannels = channelsSetUp(midiArrayBuffer)
+	let rig
+	if (hasSpareRig(soundFont.key)) {
+		rig = spare
+		spare = null
+		clearTimeout(rig.timer)
+	} else {
+		releaseSpareRig()
+		rig = await buildRig(soundFont.key, await soundFont.load(), workletUrl)
+	}
+	const { context, synth, sequencer, master, panners } = rig
+	try {
 		// loadNewSongList lädt/parst asynchron (Worklet-intern) - ohne auf
 		// 'songChange' zu warten, wäre sequencer.duration beim Verlassen dieser
-		// Funktion noch nicht verlässlich (0 oder veraltet).
+		// Funktion noch nicht verlässlich (0 oder veraltet - bei einem
+		// weitergereichten Sequencer die des vorigen Stuecks).
 		// Mit Frist: Ein MIDI, das das Worklet nicht parsen kann, meldet sich
 		// nie - ohne Frist bliebe die Ladeanzeige fuer immer stehen.
-		await new Promise((resolve, reject) => {
+		const loaded = new Promise((resolve, reject) => {
 			const timer = setTimeout(() => reject(new Error('MIDI could not be loaded.')), SONG_LOAD_TIMEOUT_MS)
 			sequencer.eventHandler.addEvent('songChange', 'scoreview-player-init', () => {
 				clearTimeout(timer)
 				resolve()
 			})
 		})
+		sequencer.loadNewSongList([{ binary: midiArrayBuffer }])
+		await loaded
 	} catch (err) {
-		context.close().catch(() => {})
+		closeRig(rig)
 		throw err
 	}
+	let destroyed = false
 
 	const seekedListeners = new Set()
 	// Gemessen: `sequencer.currentTime = x` schickt nur eine Nachricht ans
@@ -218,11 +361,17 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	 * @param {number} value
 	 */
 	function setAccompanimentGain(value) {
+		if (destroyed) {
+			return
+		}
 		const v = Math.min(1, Math.max(0, Number(value) || 0))
 		master.gain.setTargetAtTime(v, context.currentTime, 0.01)
 	}
 
 	async function play() {
+		if (destroyed) {
+			return
+		}
 		// AudioContext startet in vielen Browsern suspendiert, bis eine
 		// Nutzerinteraktion vorliegt (Autoplay-Policy) - play() wird nur über
 		// einen Klick ausgelöst (ScoreViewer.vue), erfüllt diese Bedingung
@@ -242,6 +391,9 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	}
 
 	function seek(ms) {
+		if (destroyed) {
+			return
+		}
 		sequencer.currentTime = ms / 1000
 		seekedListeners.forEach((cb) => cb())
 		announceWake()
@@ -284,6 +436,9 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	// Sequencer-Verhalten, kein von uns nachgebautes; siehe player.live-test.md
 	// für den Verifikationsweg.
 	function setTempo(factor) {
+		if (destroyed) {
+			return
+		}
 		sequencer.playbackRate = factor
 		announceWake()
 	}
@@ -306,6 +461,9 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	 * @param {number} semitones -12..12
 	 */
 	function setTranspose(semitones) {
+		if (destroyed) {
+			return
+		}
 		const n = Math.max(-12, Math.min(12, Math.trunc(Number(semitones) || 0)))
 		synth.setSystemParameter('keyShift', n)
 	}
@@ -318,6 +476,9 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	 * @param {number} a4 Hz
 	 */
 	function setReferencePitch(a4) {
+		if (destroyed) {
+			return
+		}
 		synth.setSystemParameter('fineTune', fineTuneCents(a4))
 	}
 
@@ -344,11 +505,16 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	 * @param {boolean} lock danach gesperrt lassen
 	 */
 	function setController(channel, controller, value, lock) {
+		if (destroyed) {
+			return
+		}
 		const midiChannel = synth.midiChannels?.[channel]
 		midiChannel?.lockController(controller, false)
 		synth.controllerChange(channel, controller, value)
 		if (lock) {
 			midiChannel?.lockController(controller, true)
+			// Remembered for parkRig(): the next score must not inherit it.
+			rig.locked.add(`${channel}:${controller}`)
 		}
 	}
 
@@ -369,6 +535,9 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	 * @param {Map<number, number>} pans channel -> -1 (links) .. 1 (rechts)
 	 */
 	function applyChannelPans(pans) {
+		if (destroyed) {
+			return
+		}
 		for (const [channel, pan] of pans) {
 			const path = panners[channel]
 			if (path) {
@@ -421,6 +590,9 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	 * @return {Promise<boolean>} false, wenn kein Kanal frei ist
 	 */
 	async function startTone(pitch) {
+		if (destroyed) {
+			return false
+		}
 		stopTone()
 		const channel = pickToneChannel([...getTrackChannels(), setUpChannels])
 		if (channel === null) {
@@ -468,6 +640,9 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	 * @param {Array<{channel:number, pitch:number, velocity:number}>} notes as the synthesizer plays them (untransposed)
 	 */
 	function holdChord(notes) {
+		if (destroyed) {
+			return
+		}
 		releaseChord()
 		if (!notes?.length) {
 			return
@@ -504,10 +679,14 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 	 * @param {number} programNumber GM-Programm 0-127
 	 */
 	function setProgram(channel, programNumber) {
+		if (destroyed) {
+			return
+		}
 		const midiChannel = synth.midiChannels?.[channel]
 		midiChannel?.setSystemParameter('presetLock', false)
 		synth.programChange(channel, programNumber)
 		midiChannel?.setSystemParameter('presetLock', true)
+		rig.presetLocked.add(channel)
 	}
 
 	/** Vom geladenen SoundFont tatsächlich angebotene Instrumente ("Auswahl aus dem SoundFont"). */
@@ -532,21 +711,30 @@ export async function createPlayer(midiArrayBuffer, soundFontArrayBuffer, workle
 		return (sequencer.midiData?.tracks ?? []).map((track) => [...(track.channels ?? [])])
 	}
 
-	function destroy() {
+	/**
+	 * Ends this score's playback. The rig is parked for the next score
+	 * (parkRig()) unless `keep` is false - then the context is closed.
+	 *
+	 * @param {{keep?: boolean, keepMs?: number}} [options]
+	 */
+	function destroy({ keep = true, keepMs = SPARE_KEEP_MS } = {}) {
+		if (destroyed) {
+			return
+		}
 		idle.destroy()
 		wakeListeners.clear()
+		seekedListeners.clear()
+		timeChangeListeners.clear()
 		stopTone()
 		releaseChord()
+		destroyed = true
 		sequencer.pause()
-		// Since 4.4 disconnect() only takes output 0 off the node it is given.
-		synth.disconnect(master)
-		panners.forEach((path, channel) => {
-			repan(channel, path, false)
-			path.panner.disconnect()
-			path.inverter.disconnect()
-		})
-		master.disconnect()
-		context.close()
+		panners.forEach((path, channel) => repan(channel, path, false))
+		if (keep) {
+			parkRig(rig, keepMs)
+		} else {
+			closeRig(rig)
+		}
 	}
 
 	// Until somebody plays, nothing sounds: a score opened only for reading

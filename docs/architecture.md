@@ -1035,11 +1035,28 @@ Seite, nicht für einen Worker.
 Eine Setliste wechselt das Stück **im** Viewer, nicht durch ein neues
 Einhängen von außen: `ScoreViewer.vue` hält dafür seine eigene `activeFileId`,
 die `useSetlist` setzt. Nur so bleiben Aufführungsmodus, Notenfarbe und Zoom
-über den Wechsel erhalten. Der AudioContext wird dabei neu aufgebaut, das
-SoundFont (rund 24–40 MB, je nach Quelle) aber nicht neu geladen: `soundFontCache.js` hält es auf
-Modulebene für die Lebensdauer der Seite, teilt einen laufenden Abruf und
-merkt sich keinen Fehler. Ein Generationszähler in `usePlayback.js` verwirft
-Antworten, die zu einem schon verlassenen Stück gehören.
+über den Wechsel erhalten.
+
+Auch der Synthesizer überlebt den Wechsel: `player.js` baut AudioContext,
+Worklet und das geladene SoundFont (rund 24–40 MB, je nach Quelle) nicht für
+jedes Stück neu, sondern stellt sie beim Abbau eines Players für zwei Minuten
+zurück – angehalten, Mixer-Sperren gelöst, Transposition und Stimmton auf
+null, Kontext suspendiert – und übergibt sie dem nächsten Player mit
+derselben SoundFont-Adresse. Gemessen auf einem gedrosselten Handyprofil
+kostete der Neubau rund 0,8 s je Wechsel, die Übergabe 0,2 s. Fehlt der
+zurückgestellte Synthesizer, lädt `soundFontCache.js` das SoundFont; es hält
+es auf Modulebene für die Lebensdauer der Seite, teilt einen laufenden Abruf
+und merkt sich keinen Fehler. Ein Generationszähler in `usePlayback.js`
+verwirft Antworten, die zu einem schon verlassenen Stück gehören.
+
+Steht ein Stück, bereitet `nextPiecePrep.js` das nächste der Setliste in
+ruhigen Momenten vor: Status, Artefakte und MIDI in den Browser-Cache (sie
+werden `immutable` ausgeliefert), die ersten beiden Seiten geholt und
+bereinigt in den Seitencache (`svgPageLoad.js`, `svgPageCache.js`) –
+Bereinigen war gemessen der größte Einzelposten eines Wechsels. Nur, was der
+Server schon konvertiert hat: ein Stück, das noch konvertiert oder im Browser
+konvertiert werden müsste
+([E7](#e7-konvertierung-im-browser-als-rückfall)), bleibt unberührt.
 
 Denselben Weg nimmt der Wechsel, den eine Leitung in „Folgt mir“ auslöst:
 Wer eine Setliste offen hat, die das neue Stück enthält, wechselt über deren
