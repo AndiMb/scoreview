@@ -47,11 +47,16 @@ def test_der_einstiegspunkt_raeumt_vor_dem_ersten_auftrag(monkeypatch):
     import importlib
     import sys
 
+    from scoreview_sidecar import engine
+
     aufrufe = []
-    monkeypatch.setattr(jobs, "clear_jobs_dir", lambda: aufrufe.append(True) or 0)
+    monkeypatch.setattr(jobs, "clear_jobs_dir", lambda: aufrufe.append("aufraeumen") or 0)
+    monkeypatch.setattr(engine, "start_spares", lambda: aufrufe.append("spares"))
     monkeypatch.setattr("scoreview_sidecar.app.jobs.start_reaper", lambda: None)
     sys.modules.pop("wsgi", None)
     importlib.import_module("wsgi")
     sys.modules.pop("wsgi", None)
 
-    assert aufrufe == [True]
+    # The spares live in JOBS_DIR: clearing it after would pull their
+    # directories away under them.
+    assert aufrufe == ["aufraeumen", "spares"]

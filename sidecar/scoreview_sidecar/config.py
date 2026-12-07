@@ -91,6 +91,12 @@ REAPER_INTERVAL_SECONDS = 30
 # and does not need to know (see jobs.py).
 MAX_CONCURRENT_CONVERSIONS = int(os.environ.get("SCOREVIEW_MAX_CONCURRENT", "2"))
 
+# How many engine processes wait ready for their job (engine.start_spares).
+# Each spares a job the ~0.5 s of Node start and engine init and costs
+# ~85 MB while it waits. Default: one per conversion slot - more could never
+# be used at once. 0 starts every run cold.
+ENGINE_SPARES = max(0, int(os.environ.get("SCOREVIEW_ENGINE_SPARES", str(MAX_CONCURRENT_CONVERSIONS))))
+
 # Wie viele Auftraege hoechstens auf einen freien Konvertierungsplatz warten
 # ("pending"). Darueber lehnt POST /convert mit 503 ab, statt den Upload
 # anzunehmen: jeder wartende Auftrag belegt seine Upload-Datei in JOBS_DIR

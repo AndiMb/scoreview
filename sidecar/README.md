@@ -13,6 +13,11 @@ gestartet über `wsgi.py` mit gunicorn):
   Metadaten ([E12](../docs/architecture.md#e12-partiturfakten-aus-der-engine-mit-midi-rückfall),
   [E15](../docs/architecture.md#e15-fähigkeiten-statt-weg)) und die
   Darstellungsvarianten ([E19](../docs/architecture.md#e19-darstellungsvarianten-dieselbe-zeit-ein-anderes-bild)).
+  Je Auftrag ein eigener Node-Prozess, der aber schon vorher gestartet ist
+  und mit fertig geladener Engine wartet (`SCOREVIEW_ENGINE_SPARES`) – das
+  spart jedem Auftrag rund 0,5 s, ohne die Abschottung aus
+  [S11](../docs/architecture.md#s11-der-lokale-konverter-sieht-nur-die-partitur-und-sein-ergebnis)
+  zu lockern.
 - **`musescore`** – eine gepinnte MuseScore-Studio-Version als extrahiertes
   AppImage, headless unter `xvfb-run`. Behält die Originalnotenschrift alter
   Partituren und rastert SVG-Bilder, liefert aber nichts von dem oben.
@@ -73,6 +78,7 @@ Alle Variablen außer dem Secret sind optional.
 | `SCOREVIEW_MAX_UPLOAD_BYTES` | `209715200` | Upload-Limit (200 MB); größere Requests werden mit `413` abgelehnt, bevor MuseScore startet |
 | `SCOREVIEW_JOB_TTL_SECONDS` | `600` | Wie lange die Dateien eines fertigen Jobs abrufbar bleiben |
 | `SCOREVIEW_MAX_CONCURRENT` | `2` | Gleichzeitig laufende Konvertierungen (der Selbsttest zählt mit) |
+| `SCOREVIEW_ENGINE_SPARES` | wie `SCOREVIEW_MAX_CONCURRENT` | Wie viele Engine-Prozesse vorgestartet auf ihren Auftrag warten (je ~85 MB); `0` startet jeden Lauf kalt. Ohne Zahl in `MSCORE_TIMEOUT_SECONDS` (etwa `10m`) gibt es keine |
 | `SCOREVIEW_MAX_QUEUED` | `30` | Wie viele Aufträge höchstens auf einen Konvertierungsplatz warten; darüber antwortet `POST /convert` mit `503` |
 | `SCOREVIEW_PENDING_MAX_AGE_SECONDS` | `3600` | Ab welchem Alter ein noch wartender Auftrag verworfen wird |
 | `SCOREVIEW_JOBS_DIR` | `/tmp/scoreview-jobs` | Arbeitsverzeichnis für laufende Jobs |
