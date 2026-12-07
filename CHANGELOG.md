@@ -6,6 +6,8 @@ All notable changes to ScoreView. The format follows
 
 ## [Unreleased]
 
+## [1.33.2] – 2026-12-07
+
 ### Changed
 
 - Conversion uses MuseScore 4.7.8 on both paths: scoreview-engine
