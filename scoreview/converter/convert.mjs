@@ -14,11 +14,19 @@
  *   node convert.mjs [--fonts <verzeichnis>] <eingabe.mscz> <ausgabeverzeichnis>
  *   node convert.mjs [--fonts <verzeichnis>] --variant <key> --base <dir> <eingabe.mscz> <ausgabeverzeichnis>
  *   node convert.mjs [--fonts <verzeichnis>] --selftest
+ *   node convert.mjs --warm            (one of the above as a JSON array on stdin)
  *
  * With --variant it writes a display variant (docs/architecture.md E19)
  * instead: pages, timing.json, measures.json and a variant meta.json - no
  * MIDI, a variant plays the base's. --base is the base conversion's cache
  * directory, read only, to check the variant against it.
+ *
+ * With --warm the process starts the engine first and only then reads its
+ * arguments, one JSON array of strings on stdin up to EOF. The sidecar keeps
+ * such a process waiting so a job does not pay the ~0.5 s of Node start and
+ * engine init (see sidecar/scoreview_sidecar/engine.py). It is still one
+ * process per conversion (S11): the arguments come once, the process exits
+ * after them. Empty stdin - the sidecar is gone - ends it without a word.
  *
  * Ergebnis geht als eine Zeile JSON nach stdout, Fehler als Klartext nach
  * stderr mit Exitcode != 0. A failure the viewer has to name (a score
@@ -306,8 +314,39 @@ async function checkViews(fontVerzeichnis) {
 	return { problems, details }
 }
 
-async function main() {
+/**
+ * The command line, or with --warm the one it is sent on stdin once the
+ * engine is up.
+ *
+ * @return {Promise<?string[]>} null when a warm process is not needed after all
+ */
+async function argumentsOfThisRun() {
 	const args = process.argv.slice(2)
+	if (args[0] !== '--warm') {
+		return args
+	}
+	if (args.length !== 1) {
+		throw new Error('--warm takes no other arguments, they come on stdin.')
+	}
+	await Engine.ready
+	// Synchronous on purpose (see loadFonts): it blocks until the sidecar
+	// writes the arguments and closes stdin.
+	const sent = readFileSync(0, 'utf8').trim()
+	if (sent === '') {
+		return null
+	}
+	const parsed = JSON.parse(sent)
+	if (!Array.isArray(parsed) || !parsed.every((a) => typeof a === 'string') || parsed.includes('--warm')) {
+		throw new Error('--warm expects a JSON array of argument strings on stdin.')
+	}
+	return parsed
+}
+
+async function main() {
+	const args = await argumentsOfThisRun()
+	if (args === null) {
+		return
+	}
 
 	// `--fonts <verzeichnis>` steht vor den Stellungsargumenten und wird hier
 	// herausgeschnitten, damit die Zaehlung darunter unberuehrt bleibt.

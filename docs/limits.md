@@ -80,6 +80,13 @@ Derived from this:
   with the flag 3.2–4.0 s on scores of one to five pages. Deno does not wait
   (4.3 s either way) and runs without it.
 
+- **The sidecar starts engine processes ahead** (`SCOREVIEW_ENGINE_SPARES`,
+  one per conversion slot by default, about 85 MB each while waiting). About
+  0.5 s of every Node run is Node itself and the engine's init; a job that
+  finds a waiting process skips it. Measured with three scores (3–12 pages),
+  full conversion and phone layout: 0.4–0.5 s less each, byte-identical
+  output. The local path starts cold.
+
 **The server measurement series comes from 1–5-page scores.** Everything
 beyond that is extrapolation.
 

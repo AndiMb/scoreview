@@ -6,6 +6,14 @@ All notable changes to ScoreView. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The sidecar's `engine` renderer keeps a converter process started ahead
+  for each conversion slot, so a score or a display variant is ready about
+  0.5 s sooner. Each process still converts one score only, locked in to a
+  directory of its own. `SCOREVIEW_ENGINE_SPARES` sets how many wait
+  (about 85 MB each); `0` turns it off.
+
 ## [1.33.2] – 2026-12-07
 
 ### Changed

@@ -1,4 +1,4 @@
-<!-- translation-of: limits.md sha256:b543409937fe -->
+<!-- translation-of: limits.md sha256:aca0889e2f22 -->
 # Grenzwerte und bekannte Einschränkungen
 
 [English](limits.md) · **Deutsch** — Die englische Fassung ist maßgeblich.
@@ -76,6 +76,12 @@ Daraus abgeleitet:
   20.19, eine Konvertierung, deren eigentliche Arbeit nach 3,5 s erledigt war,
   dauerte insgesamt 23–29 s; mit der Option 3,2–4,0 s bei Partituren von einer
   bis fünf Seiten. Deno wartet nicht (4,3 s so oder so) und läuft ohne sie.
+- **Der Sidecar startet Engine-Prozesse vor** (`SCOREVIEW_ENGINE_SPARES`,
+  voreingestellt einer je Konvertierungsplatz, je rund 85 MB im Warten).
+  Rund 0,5 s jedes Node-Laufs sind Node selbst und das Init der Engine; ein
+  Auftrag, der einen wartenden Prozess vorfindet, spart sie. Gemessen an drei
+  Partituren (3–12 Seiten), Gesamtwandlung und Handy-Satz: je 0,4–0,5 s
+  weniger, byte-gleiche Ausgabe. Der lokale Weg startet kalt.
 
 **Die Server-Messreihe stammt von 1–5-seitigen Partituren.** Alles darüber
 ist Hochrechnung.

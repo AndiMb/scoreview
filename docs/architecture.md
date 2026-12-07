@@ -1322,6 +1322,25 @@ Was nicht aufgeweicht werden darf:
 Der Lebendtest `<laufzeit> --version` läuft ohne Abschottung: Er führt kein
 Skript aus, und welche Flags gelten, ergibt sich erst aus seiner Antwort.
 
+Der Sidecar fährt mit dem Renderer `engine` denselben Konverter unter
+denselben Regeln, startet ihn aber vor: `convert.mjs --warm` lädt die Engine
+und wartet dann auf seine Argumente auf stdin. Das spart einem Auftrag Node-
+Start und Engine-Init (rund 0,5 s) und ändert an der Abschottung nichts:
+
+- **Ein Prozess, eine Konvertierung.** Ein vorgestarteter Prozess bekommt
+  genau einen Auftrag und endet danach; nie arbeitet ein Prozess zwei
+  Partituren ab, auch nicht zwei derselben Nutzerin.
+- **Ein eigenes, leeres Verzeichnis.** Lesen darf er nur dieses (und das
+  Konverterverzeichnis), schreiben nur dessen `out`. Die Dateien des
+  Auftrags kopiert der Sidecar erst hinein, wenn der Auftrag da ist, und holt
+  die Ergebnisse danach heraus.
+- **Das Zeitlimit beginnt mit dem Auftrag**, nicht mit dem Start. Lässt sich
+  `MSCORE_TIMEOUT_SECONDS` nicht als Sekunden lesen, gibt es keine
+  vorgestarteten Prozesse.
+
+Der lokale Weg hat keinen Ort, an dem ein Prozess zwischen zwei Anfragen
+warten könnte, und startet deshalb weiter kalt.
+
 ### S12: Ein Freigabe-Token öffnet nur lesende Routen und nur seine Freigabe
 
 Besucher einer öffentlichen Freigabe haben kein Konto
