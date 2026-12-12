@@ -81,6 +81,8 @@ export function buildQuery(frames, frameMs, censMs, { minShare = 0.5 } = {}) {
  * @param {number} [options.neighbourMs] distance that counts as "elsewhere"
  * @param {?Float32Array} [options.bonus] per end position, added to the score (0..1, times bonusWeight)
  * @param {number} [options.bonusWeight]
+ * @param {?number[]} [options.range] [fromMs, toMs]: look only at places that end in it -
+ *   lib/steadyFollower.js corrects its place nearby and never across the piece
  * @return {?{best: SearchCandidate, second: ?SearchCandidate, margin: number, scoreAt: (endMs: number) => number}}
  */
 export function searchReference(reference, query, options = {}) {
@@ -91,6 +93,7 @@ export function searchReference(reference, query, options = {}) {
 		neighbourMs = 1500,
 		bonus = null,
 		bonusWeight = 0,
+		range = null,
 	} = options
 	if (!query || query.length < 3) {
 		return null
@@ -98,6 +101,8 @@ export function searchReference(reference, query, options = {}) {
 	const censMs = reference.censMs
 	const positions = reference.cens[0].length
 	const q = query.length
+	const first = range ? Math.max(0, Math.ceil(range[0] / censMs)) : 0
+	const lastEnd = range ? Math.min(positions - 1, Math.floor(range[1] / censMs)) : positions - 1
 	// Best score per end position, over ensembles, tempi and rotations.
 	const bestAt = new Float32Array(positions).fill(-Infinity)
 	const rawAt = new Float32Array(positions).fill(-Infinity)
@@ -108,7 +113,7 @@ export function searchReference(reference, query, options = {}) {
 			const cens = reference.cens[e]
 			for (const rate of rates) {
 				const span = Math.round((q - 1) * rate)
-				for (let end = span; end < positions; end++) {
+				for (let end = Math.max(span, first); end <= lastEnd; end++) {
 					let sum = 0
 					for (let k = 0; k < q; k++) {
 						const ref = cens[end - Math.round(k * rate)]

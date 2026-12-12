@@ -60,6 +60,15 @@ describe('searchReference', () => {
 		expect(result.margin).toBeLessThan(0.01)
 	})
 
+	it('looks only inside a range when given one', () => {
+		const query = buildQuery(taps(1000, 3500), 50, reference.censMs)
+		const late = searchReference(reference, query, { range: [10000, 16000] })
+		expect(Math.abs(late.best.endMs - 15500)).toBeLessThan(600)
+		const early = searchReference(reference, query, { range: [0, 6000] })
+		expect(Math.abs(early.best.endMs - 3500)).toBeLessThan(600)
+		expect(early.second === null || early.second.endMs <= 6100).toBe(true)
+	})
+
 	it('the same printed bar in another pass is no rival: a repeat sign settles the tie', () => {
 		// A B C A where the last A is the first one played again (a repeat or
 		// a second verse): the same notes on paper, so either place is right.

@@ -112,6 +112,24 @@ describe('createSteadyFollower', () => {
 		expect(smallestStep(taps)).toBeGreaterThanOrEqual(0)
 	})
 
+	it('catches up, without a leap, when the choir is a few seconds ahead of it', () => {
+		const follower = started()
+		run(follower, 0, 10000, frameAt)
+		// Out of the band of the local path (3 s): the follower fell behind.
+		const taps = run(follower, 10000, 22000, (at) => frameAt(at + 6000))
+		expect(Math.abs(taps.at(-1).shownMs - 28000)).toBeLessThan(600)
+		expect(largestStep(taps)).toBeLessThanOrEqual(400)
+		expect(smallestStep(taps)).toBeGreaterThanOrEqual(0)
+	})
+
+	it('waits, without going back, when the choir is a few seconds behind it', () => {
+		const follower = started()
+		run(follower, 0, 20000, frameAt)
+		const taps = run(follower, 20000, 34000, (at) => frameAt(at - 6000))
+		expect(Math.abs(taps.at(-1).shownMs - 28000)).toBeLessThan(600)
+		expect(smallestStep(taps)).toBeGreaterThanOrEqual(0)
+	})
+
 	it('stands in silence without asking for a tap, and goes on when the singing does', () => {
 		const follower = started()
 		run(follower, 0, 10000, frameAt)

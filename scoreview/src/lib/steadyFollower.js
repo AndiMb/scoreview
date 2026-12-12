@@ -15,6 +15,10 @@
 //   at all while the page renders and scrolls. Measured on phone recordings
 //   with every fifth tap missing: counting each tap as 50 ms, bars within
 //   one bar fell from 99.9 to 60 % and the place leapt (bar 18 to 45).
+// - Where the path has fallen out of its band - behind, on a busy phone -
+//   the last seconds are compared with the score a few bars either side,
+//   once a second, and the path is laid where they clearly fit better,
+//   twice in a row. The display catches up at a bounded pace or waits.
 // - Sound that fits nothing nearby does not stop the display: it runs on at
 //   the last tempo and keeps turning, as someone turning pages for a choir
 //   would - but no longer than it has followed before and `coastMaxMs` at
@@ -33,6 +37,7 @@
 // ahead of the sound, it waits.
 
 import { createTuningState, fold12, onsetFlux } from './chroma.js'
+import { buildQuery, searchReference } from './globalSearch.js'
 import { createLevelGate } from './listenGates.js'
 import { clamp } from './numeric.js'
 import { createOnlineWarp } from './onlineWarp.js'
@@ -72,6 +77,23 @@ const DEFAULTS = Object.freeze({
 	// and for how long it must have held.
 	engageEvidence: 0.6,
 	engageAfterMs: 400,
+	// The correction nearby: how often, over how much sound, how far either
+	// side of the place, and what a better place must show - a match,
+	// clearly better than here, further away than the band reaches by
+	// itself, and the same place three times in a row. Measured on phone
+	// recordings with the main thread stalled 0.3 s every 2 s: bars within
+	// one bar 93.4 -> 99.8 %. With two in a row or an advantage of 0.03 it
+	// took wrong places on complete taps (99.7 -> 95.6 %, three wrong turns);
+	// a match of 0.8, as the search across the piece asks for, never came
+	// (0.65-0.71 at the true place on those recordings).
+	nearbyEveryMs: 1000,
+	queryMs: 4000,
+	nearbyMs: 10000,
+	nearbyScore: 0.6,
+	nearbyAdvantage: 0.04,
+	nearbyMinMs: 1500,
+	agreeMs: 1500,
+	nearbyAgree: 3,
 	// A gap between taps longer than this is not bridged frame by frame.
 	maxGapMs: 3000,
 	tempoBounds: [0.5, 2],
@@ -122,6 +144,13 @@ export function createSteadyFollower(reference, options = {}) {
 	let evidenceSince = null
 	let jumped = false
 	let previousDb = null
+	// The last seconds of chroma, one entry per reference frame of time.
+	const history = []
+	const historyLength = Math.round(o.queryMs / frameMs)
+	let checkedAt = -Infinity
+	// A better place nearby, seen `count` times in a row: {endMs, atMs, count}.
+	let pending = null
+	let relaidAt = -Infinity
 	let last = null
 
 	/**
@@ -144,6 +173,9 @@ export function createSteadyFollower(reference, options = {}) {
 		coastSince = null
 		recent.length = 0
 		evidenceSince = null
+		// What was heard before belongs to another place.
+		history.length = 0
+		pending = null
 		jumped = true
 		lastAt = atMs
 	}
@@ -174,6 +206,7 @@ export function createSteadyFollower(reference, options = {}) {
 			const heard = chroma ? clearVoiceMidi(frame.voice) : null
 			const voice = heard === null ? null : heard - tuning.cents / 100
 			const frames = clamp(Math.round(Math.min(passedMs, o.maxGapMs) / frameMs), 1, Math.round(o.maxGapMs / frameMs))
+			remember(chroma, frames)
 			const result = warp.step(chroma, onset, voice, frames)
 			matched = result.matched
 			note(matched, atMs)
@@ -183,6 +216,10 @@ export function createSteadyFollower(reference, options = {}) {
 				onUnfitting(atMs)
 			} else {
 				onSilence(atMs, result.position)
+			}
+			if (atMs - checkedAt >= o.nearbyEveryMs && phase !== 'paused') {
+				checkedAt = atMs
+				lookNearby(atMs)
 			}
 			lastAt = atMs
 		}
@@ -266,7 +303,7 @@ export function createSteadyFollower(reference, options = {}) {
 			if (atMs - coastSince >= coastBudgetMs) {
 				phase = 'holding'
 				running = false
-			} else if (atMs - reanchoredAt >= o.reanchorEveryMs) {
+			} else if (atMs - reanchoredAt >= o.reanchorEveryMs && atMs - relaidAt >= 3 * o.reanchorEveryMs) {
 				// The path stood where the match ended; the choir did not.
 				reanchoredAt = atMs
 				warp.anchor((shown - leadMs * tempo) / frameMs, bandFrames)
@@ -288,6 +325,48 @@ export function createSteadyFollower(reference, options = {}) {
 		}
 		if ((phase === 'following' || phase === 'coasting') && atMs - silentSince >= o.pauseAfterMs) {
 			pause()
+		}
+	}
+
+	/**
+	 * The chroma of this tap for every frame of time since the last one: a
+	 * short gap heard the same sound (the analysis window is longer), a
+	 * long one is unknown.
+	 *
+	 * @param {?Float32Array} chroma
+	 * @param {number} frames
+	 */
+	function remember(chroma, frames) {
+		for (let k = 0; k < frames; k++) {
+			history.push(frames <= 4 || k === frames - 1 ? chroma : null)
+		}
+		while (history.length > historyLength) {
+			history.shift()
+		}
+	}
+
+	/**
+	 * Lay the path where the last seconds fit clearly better, a few bars
+	 * either side at most.
+	 *
+	 * @param {number} atMs
+	 */
+	function lookNearby(atMs) {
+		const query = history.length >= historyLength ? buildQuery(history, frameMs, reference.censMs) : null
+		const here = (warp.position() + 0.5) * frameMs
+		const result = query ? searchReference(reference, query, { range: [here - o.nearbyMs, here + o.nearbyMs] }) : null
+		const best = result?.best
+		if (!best || Math.abs(best.endMs - here) <= o.nearbyMinMs
+			|| best.raw < o.nearbyScore || best.raw - result.scoreAt(here) < o.nearbyAdvantage) {
+			pending = null
+			return
+		}
+		const agrees = pending && Math.abs(best.endMs - (pending.endMs + (atMs - pending.atMs) * best.rate)) <= o.agreeMs
+		pending = { endMs: best.endMs, atMs, count: agrees ? pending.count + 1 : 1 }
+		if (pending.count >= o.nearbyAgree) {
+			warp.anchor(best.endMs / frameMs)
+			relaidAt = atMs
+			pending = null
 		}
 	}
 
