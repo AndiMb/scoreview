@@ -296,6 +296,62 @@ function visibleSince(frames, slice, beforeMs, shows) {
 }
 
 /**
+ * What a singer notices while singing through: the place leaping across the
+ * piece, and the display standing although the music goes on. Score time is
+ * the unrolled playing order, so a written repeat is steady in it and only a
+ * leap off the playing order counts.
+ *
+ * @param {Array<ReplayFrame & {phase?: string}>} frames
+ * @param {object} [options]
+ * @param {number} [options.jumpMs] a change of the shown place between two frames larger than this is a jump
+ * @param {number} [options.standWindowMs] the display stands if it moved less than standMinMs over this window ...
+ * @param {number} [options.standMinMs] ... while the music moved on by at least half the window
+ * @return {{sungFrames: number, jumps: Array<{atMs:number, fromMs:number, toMs:number}>, standShare: ?number, notFollowingShare: ?number}}
+ */
+export function steadyMetrics(frames, { jumpMs = 3000, standWindowMs = 1000, standMinMs = 100 } = {}) {
+	const jumps = []
+	let sung = 0
+	let standing = 0
+	let notFollowing = 0
+	// Index of the latest frame at least a window before the current one.
+	let back = -1
+	for (let i = 0; i < frames.length; i++) {
+		const f = frames[i]
+		while (back + 1 < i && frames[back + 1].atMs <= f.atMs - standWindowMs) {
+			back++
+		}
+		if (f.truthMs === null || f.truthMs === undefined) {
+			continue
+		}
+		sung++
+		const before = frames[i - 1]
+		if (before && before.truthMs !== null && before.truthMs !== undefined
+			&& Number.isFinite(f.shownMs) && Number.isFinite(before.shownMs)
+			&& Math.abs(f.shownMs - before.shownMs) > jumpMs) {
+			jumps.push({ atMs: f.atMs, fromMs: before.shownMs, toMs: f.shownMs })
+		}
+		if (!Number.isFinite(f.shownMs)) {
+			standing++
+		} else if (back >= 0) {
+			const then = frames[back]
+			const musicMoved = Number.isFinite(then.truthMs) && f.truthMs - then.truthMs >= standWindowMs / 2
+			if (musicMoved && Number.isFinite(then.shownMs) && f.shownMs - then.shownMs < standMinMs) {
+				standing++
+			}
+		}
+		if (f.phase !== 'following' && f.phase !== 'coasting') {
+			notFollowing++
+		}
+	}
+	return {
+		sungFrames: sung,
+		jumps,
+		standShare: sung ? standing / sung : null,
+		notFollowingShare: sung ? notFollowing / sung : null,
+	}
+}
+
+/**
  * @param {number[]} values
  * @return {?{median:number, p95:number, max:number, mean:number}}
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { followMetrics, measureAt, printedMs, summary } from './followMetrics.js'
+import { followMetrics, measureAt, printedMs, steadyMetrics, summary } from './followMetrics.js'
 
 // Bars of 2 s; a replay at 10 frames per second.
 const measureStartsMs = Array.from({ length: 20 }, (_, i) => i * 2000)
@@ -150,5 +150,43 @@ describe('summary', () => {
 		expect(s.median).toBe(6)
 		expect(s.max).toBe(10)
 		expect(summary([])).toBeNull()
+	})
+})
+
+describe('steadyMetrics', () => {
+	const run = (shown, phase = 'following') => shown.map((s, i) => ({ atMs: i * 50, truthMs: i * 50, shownMs: s, phase }))
+
+	it('counts no jump while the place moves steadily', () => {
+		expect(steadyMetrics(run([0, 50, 100, 150])).jumps).toEqual([])
+	})
+
+	it('counts a jump back to the beginning', () => {
+		const m = steadyMetrics(run([60000, 60050, 0, 50]))
+		expect(m.jumps).toEqual([{ atMs: 100, fromMs: 60050, toMs: 0 }])
+	})
+
+	it('ignores jumps while nobody sings', () => {
+		const silent = run([60000, 0]).map((f) => ({ ...f, truthMs: null }))
+		expect(steadyMetrics(silent).jumps).toEqual([])
+	})
+
+	it('measures the share of sung time the display stands', () => {
+		// 4 s sung, the shown place stands during the second half; standing
+		// shows only after a second of it.
+		const shown = Array.from({ length: 80 }, (_, i) => Math.min(i, 40) * 50)
+		expect(steadyMetrics(run(shown)).standShare).toBeCloseTo(0.25, 1)
+	})
+
+	it('counts a display that shows nothing as standing', () => {
+		expect(steadyMetrics(run([null, null])).standShare).toBe(1)
+	})
+
+	it('counts holding as not following, coasting as following', () => {
+		const mixed = [...run([0, 50], 'coasting'), ...run([100, 150], 'holding')]
+		expect(steadyMetrics(mixed).notFollowingShare).toBe(0.5)
+	})
+
+	it('returns null shares without sung frames', () => {
+		expect(steadyMetrics([])).toEqual({ sungFrames: 0, jumps: [], standShare: null, notFollowingShare: null })
 	})
 })
