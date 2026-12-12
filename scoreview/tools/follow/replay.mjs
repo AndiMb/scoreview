@@ -9,6 +9,7 @@ import { followMetrics, steadyMetrics } from '../../src/lib/followMetrics.js'
 import { buildFollowReference } from '../../src/lib/followRef.js'
 import { decideTurn, rowAt } from '../../src/lib/followTurn.js'
 import { createScoreFollower } from '../../src/lib/scoreFollower.js'
+import { createSteadyFollower } from '../../src/lib/steadyFollower.js'
 import { createVoicePitch } from '../../src/lib/voicePitch.js'
 import { generatePiece } from './piece.mjs'
 import { renderPerformance, truthAt } from './synth.mjs'
@@ -368,10 +369,7 @@ export function followFrames(frames, reference, truth, { measureStartsMs, measur
 }
 
 function createFollower(kind, reference, options) {
-	if (kind === 'steady') {
-		throw new Error('steady follower not built yet')
-	}
-	return createScoreFollower(reference, options)
+	return kind === 'steady' ? createSteadyFollower(reference, options) : createScoreFollower(reference, options)
 }
 
 /**

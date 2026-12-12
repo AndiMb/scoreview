@@ -131,14 +131,23 @@ export function createOnlineWarp(reference, options = {}) {
 	 * @param {?Float32Array} chroma 12 bins, null if the gates said "no music"
 	 * @param {?object} [_onset] unused here (lib/tempoTracker.js)
 	 * @param {?number} [voice] the singer's own pitch, MIDI at the score's tuning, null if unclear
+	 * @param {number} [frames] reference frames of time since the last tap - more than one
+	 *   when taps went missing (a phone's main thread busy with the page)
 	 * @return {{position: ?number, matched: boolean, similarity: number, ensemble: ?string, voice: ?string}}
 	 */
 	// The same arguments as lib/tempoTracker.js, which uses the onset.
 	// eslint-disable-next-line no-unused-vars
-	function step(chroma, _onset = null, voice = null) {
-		liveStep++
+	function step(chroma, _onset = null, voice = null, frames = 1) {
+		liveStep += frames
 		if (position === null) {
 			return { position: null, matched: false, similarity: 0, ensemble: null, voice: null }
+		}
+		// Time that passed unheard: the music went on in it, at about the
+		// written pace. Measured on phone recordings with every fifth tap
+		// missing: counted as one frame each, the path fell behind for good
+		// (bars within one bar 99.9 -> 36 %).
+		for (let k = 1; k < frames; k++) {
+			unheard()
 		}
 		let best = 0
 		line = voice === null ? null : voiceLine()
@@ -228,6 +237,39 @@ export function createOnlineWarp(reference, options = {}) {
 			ensemble: ensembles[active].id,
 			// The part whose line the heard voice weighs on, if any.
 			voice: line ? reference.voices[voiceIndex].id : null,
+		}
+	}
+
+	/**
+	 * One frame of time without a tap: every path may stand, advance or
+	 * skip as in a heard frame, with nothing to match against. The band
+	 * moves along, or a long gap would run the path into its edge.
+	 */
+	function unheard() {
+		next.fill(-Infinity, lo, hi + 1)
+		let arg = position
+		let max = -Infinity
+		for (let j = lo; j <= hi; j++) {
+			const stay = score[j]
+			const advance = j >= 1 ? score[j - 1] : -Infinity
+			const skip = j >= 2 ? score[j - 2] : -Infinity
+			next[j] = Math.max(stay - stayPenalty, advance, skip - skipPenalty)
+			if (next[j] > max) {
+				max = next[j]
+				arg = j
+			}
+		}
+		const swap = score
+		score = next
+		next = swap
+		position = arg
+		const oldLo = lo
+		const oldHi = hi
+		setBand(arg)
+		for (let j = oldLo; j <= oldHi; j++) {
+			if (j < lo || j > hi) {
+				score[j] = -Infinity
+			}
 		}
 	}
 

@@ -113,6 +113,25 @@ describe('createOnlineWarp', () => {
 		expect(Math.abs(position * 50 - 16950)).toBeLessThanOrEqual(2500)
 	})
 
+	it('keeps the place when taps are missing, told how much time passed', () => {
+		// Every third tap only - a busy phone. Without the elapsed frames
+		// the path may move two frames per tap at most and falls behind.
+		const told = createOnlineWarp(reference)
+		const untold = createOnlineWarp(reference)
+		told.anchor(0)
+		untold.anchor(0)
+		let toldError = 0
+		let untoldError = 0
+		for (let ms = 150; ms < 7500; ms += 150) {
+			toldError = Math.abs(told.step(liveAt('tutti', ms), null, null, 3).position * 50 - ms)
+			untoldError = Math.abs(untold.step(liveAt('tutti', ms)).position * 50 - ms)
+		}
+		expect(toldError).toBeLessThanOrEqual(150)
+		expect(untoldError).toBeGreaterThan(1000)
+		expect(told.tempoRatio()).toBeGreaterThan(0.8)
+		expect(told.tempoRatio()).toBeLessThan(1.25)
+	})
+
 	it('does nothing before an anchor', () => {
 		const warp = createOnlineWarp(reference)
 		expect(warp.step(liveAt('tutti', 0)).position).toBeNull()
