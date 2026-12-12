@@ -6,6 +6,8 @@ All notable changes to ScoreView. The format follows
 
 ## [Unreleased]
 
+## [1.34.0] – 2026-12-12
+
 ### Changed
 
 - Turn pages by listening follows steadily and no longer leaps across the
