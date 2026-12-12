@@ -72,6 +72,10 @@ describe('shownBetweenReports', () => {
 		expect(shownBetweenReports(report, 5000, 250)).toBeCloseTo(5300)
 	})
 
+	it('runs on while the follower runs on without a match', () => {
+		expect(shownBetweenReports({ ...report, phase: 'coasting' }, 1100)).toBeCloseTo(5120)
+	})
+
 	it('stands while not following', () => {
 		expect(shownBetweenReports({ ...report, phase: 'lost' }, 1200)).toBe(5000)
 	})

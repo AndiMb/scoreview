@@ -1,6 +1,7 @@
 // Part of the microphone score follower (automatic page turning, behind the
 // switch `feature_score_follower`): the viewer runs it inside
-// lib/scoreFollower.js in workers/followerWorker.js.
+// lib/steadyFollower.js in workers/followerWorker.js, limited to a range
+// around the place; lib/scoreFollower.js searches the whole piece.
 //
 // Finding the place again anywhere in the piece - after a jump in
 // rehearsal ("again from bar 40"), at a cold start, when the follower is

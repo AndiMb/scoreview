@@ -1,6 +1,6 @@
 // Part of the microphone score follower (automatic page turning, behind the
 // switch `feature_score_follower`): the viewer runs the level gate inside
-// lib/scoreFollower.js in workers/followerWorker.js. The music gate below
+// lib/steadyFollower.js in workers/followerWorker.js. The music gate below
 // is measured and tested but not wired into the follower.
 //
 // Does this frame belong to the music at all? The level part of the answer

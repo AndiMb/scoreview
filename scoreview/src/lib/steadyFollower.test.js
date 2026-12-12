@@ -168,6 +168,15 @@ describe('createSteadyFollower', () => {
 		expect(smallestStep(through)).toBeGreaterThanOrEqual(0)
 	})
 
+	it('says whether the display runs', () => {
+		const follower = started()
+		expect(follower.step(silence(), 0).running).toBe(false)
+		for (let at = 50; at < 3000; at += 50) {
+			follower.step(frameAt(at), at)
+		}
+		expect(follower.state().running).toBe(true)
+	})
+
 	it('takes a tap at once in every state, also backwards', () => {
 		const follower = started({ coastMaxMs: 2000 })
 		run(follower, 0, 10000, frameAt)

@@ -1733,6 +1733,22 @@ msgid "Wait"
 msgstr "Warten"
 
 #: src/components/ScoreViewer.vue
+msgid "How early the page turns before a system ends"
+msgstr "Wie früh geblättert wird, bevor ein System zu Ende ist"
+
+#: src/components/ScoreViewer.vue
+msgid "Turns: late"
+msgstr "Blättert: knapp"
+
+#: src/components/ScoreViewer.vue
+msgid "Turns: early"
+msgstr "Blättert: früh"
+
+#: src/components/ScoreViewer.vue
+msgid "Turns: normal"
+msgstr "Blättert: normal"
+
+#: src/components/ScoreViewer.vue
 msgid "The leader has moved on to another piece."
 msgstr "Die Leitung ist zu einem anderen Stück weitergegangen."
 
@@ -2797,12 +2813,20 @@ msgid "Listening - tap the note where the singing starts"
 msgstr "Hört zu – tippe auf die Note, an der ihr einsetzt"
 
 #: src/lib/followerStatusText.js
+msgid "Following - the device is busy, listening with gaps"
+msgstr "Folgt – das Gerät ist ausgelastet, hört mit Lücken"
+
+#: src/lib/followerStatusText.js
 msgid "Following"
 msgstr "Folgt"
 
 #: src/lib/followerStatusText.js
 msgid "Lost the place - tap the note where you are"
 msgstr "Stelle verloren – tippe auf die Note, an der ihr seid"
+
+#: src/lib/followerStatusText.js
+msgid "Waiting for the singing to go on"
+msgstr "Warte, bis es weitergeht"
 
 #: src/lib/shareRefusals.js
 msgid "Too many new scores were prepared through this link. Try again later."

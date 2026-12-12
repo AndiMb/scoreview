@@ -1,6 +1,6 @@
 // Part of the microphone score follower (automatic page turning, behind the
 // switch `feature_score_follower`): the viewer runs it inside
-// lib/scoreFollower.js in workers/followerWorker.js.
+// lib/steadyFollower.js in workers/followerWorker.js.
 //
 // Local following of a live performance against the score reference: an
 // online alignment in a band around the current place (after Dixon,

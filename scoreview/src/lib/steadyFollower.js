@@ -55,6 +55,7 @@ import { clearVoiceMidi } from './voicePitch.js'
  * @property {number} tuningCents running tuning estimate
  * @property {boolean} matched this tap matched the score
  * @property {boolean} jumped the singer set the place since the last tap
+ * @property {boolean} running whether the displayed time moves by itself
  */
 
 const DEFAULTS = Object.freeze({
@@ -234,6 +235,7 @@ export function createSteadyFollower(reference, options = {}) {
 			tuningCents: tuning.cents,
 			matched,
 			jumped,
+			running,
 		}
 		jumped = false
 		return last

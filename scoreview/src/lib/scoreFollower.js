@@ -1,9 +1,11 @@
-// Experimental, behind the switch `feature_score_follower`: the viewer runs
-// it in workers/followerWorker.js (composables/useScoreFollower.js), and
-// tools/follow-replay.mjs (the command line over tools/follow/replay.mjs)
-// measures it against recorded rehearsals.
+// Not used by the viewer, which runs lib/steadyFollower.js: this follower
+// searches the whole piece once a second and leaps where the music fits
+// better - measured on phone recordings with taps missing, bars within one
+// bar fell from 99.9 to 60 % and it leapt across the score. Kept and tested
+// because tools/follow/replay.mjs compares both (`follower: 'classic'`), and
+// for finding a place without a tap, which the steady one cannot.
 //
-// The microphone follower: features in, place in the score out - pure, no
+// A microphone follower: features in, place in the score out - pure, no
 // DOM, no AudioContext, no clock of its own. Fed by the viewer from its
 // AnalyserNode and by the replay from a file, which is what makes the
 // acceptance figures measurable.

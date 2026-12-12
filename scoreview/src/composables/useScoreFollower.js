@@ -3,12 +3,19 @@ import { translate } from '../l10n.js'
 import { chroma36, fftSizeFor, spectrumLevelDb } from '../lib/chroma.js'
 import { shownBetweenReports } from '../lib/followerTime.js'
 import { createGeneration } from '../lib/generation.js'
+import { readStored, writeStored } from '../lib/storage.js'
+import { createTapLoad } from '../lib/tapLoad.js'
+import { TURN_LEADS } from '../lib/turnAhead.js'
 import { createVoicePitch } from '../lib/voicePitch.js'
 
 /** One tap of features - the rate the follower was measured at (tools/follow/replay.mjs HOP_MS). */
 const TAP_MS = 50
 
 const t = (text) => translate('scoreview', text)
+
+// How early the page turns is kept on the device, not with the account: it
+// depends on how much of the score the screen shows.
+const TURN_LEAD_KEY = 'scoreview.followerTurnLead'
 
 /**
  * Turning pages from the microphone (automatic page turning): the shared
@@ -24,9 +31,13 @@ const t = (text) => translate('scoreview', text)
  * bars within one bar from about 71 % to 91 % and left no wrong turn. So
  * nothing moves before that tap (`waiting`) - in a rehearsal the follower
  * that found a place by itself was the one that jumped from the middle to
- * the end. After the tap the search still corrects the place: letting it
- * only offer instead dropped the same recordings from 91 % to 51 %.
+ * the end. After the tap the follower only corrects the place a few bars
+ * either side (lib/steadyFollower.js).
  * `wait()` goes back to waiting, for announcements and a restart elsewhere.
+ *
+ * The taps come from the main thread and go missing while it is busy; the
+ * follower reckons with the time that passed, and `busy` says when too much
+ * goes missing to follow well (lib/tapLoad.js).
  *
  * @param {object} deps
  * @param {object} deps.microphone useMicrophone()
@@ -36,11 +47,17 @@ const t = (text) => translate('scoreview', text)
  */
 export function useScoreFollower({ microphone, input, followTime }) {
 	const active = ref(false)
-	/** 'waiting' for a tap, else as lib/scoreFollower.js: 'searching' | 'following' | 'unsure' | 'lost' */
+	/** 'waiting' for a tap, else as lib/steadyFollower.js: 'following' | 'coasting' | 'holding' | 'paused' */
 	const phase = ref('waiting')
 	// Waiting since a wait() rather than since switching on (the status text).
 	const held = ref(false)
 	const error = ref('')
+	// Too many taps go missing: the device is busy.
+	const busy = ref(false)
+	const stored = readStored(TURN_LEAD_KEY)
+	/** How early the page turns: one of lib/turnAhead.js TURN_LEADS. */
+	const turnLead = ref(TURN_LEADS.includes(stored) ? stored : 'normal')
+	const tapLoad = createTapLoad({ everyMs: TAP_MS })
 
 	let worker = null
 	let analyser = null
@@ -154,6 +171,7 @@ export function useScoreFollower({ microphone, input, followTime }) {
 		phase.value = 'waiting'
 		held.value = false
 		w.postMessage({ type: 'init', input: score })
+		w.postMessage({ type: 'lead', turnLead: turnLead.value })
 		if (Number.isFinite(startMs)) {
 			anchor(startMs)
 		}
@@ -171,13 +189,16 @@ export function useScoreFollower({ microphone, input, followTime }) {
 		}
 		analyser.getFloatFrequencyData(spectrum)
 		const sampleRate = context.sampleRate
+		const atMs = nowMs()
+		tapLoad.tap(atMs)
+		busy.value = tapLoad.busy()
 		const c36 = chroma36(spectrum, sampleRate, analyser.fftSize)
 		const message = {
 			type: 'frame',
 			c36,
 			levelDb: spectrumLevelDb(spectrum, sampleRate, analyser.fftSize),
 			voice: c36 ? voicePitch(spectrum) : null,
-			atMs: nowMs(),
+			atMs,
 		}
 		worker.postMessage(message, c36 ? [c36.buffer] : [])
 	}
@@ -195,6 +216,7 @@ export function useScoreFollower({ microphone, input, followTime }) {
 		worker.postMessage({ type: 'anchor', scoreMs, atMs })
 		listenFromMs = atMs
 		held.value = false
+		quiet()
 		// Shown at once, not 50 ms later with the worker's next report.
 		report = { atMs, shownMs: scoreMs, tempoRatio: 1, phase: 'following' }
 		phase.value = 'following'
@@ -250,6 +272,20 @@ export function useScoreFollower({ microphone, input, followTime }) {
 		report = Number.isFinite(shown) ? { atMs: nowMs(), shownMs: shown, tempoRatio: 1, phase: 'waiting' } : null
 		phase.value = 'waiting'
 		held.value = true
+		quiet()
+	}
+
+	/** No taps were due: a wait or a new start is no gap. */
+	function quiet() {
+		tapLoad.reset()
+		busy.value = false
+	}
+
+	/** The next of short, normal, early - for one button that steps through them. */
+	function nextTurnLead() {
+		turnLead.value = TURN_LEADS[(TURN_LEADS.indexOf(turnLead.value) + 1) % TURN_LEADS.length]
+		writeStored(TURN_LEAD_KEY, turnLead.value)
+		worker?.postMessage({ type: 'lead', turnLead: turnLead.value })
 	}
 
 	function stop() {
@@ -283,6 +319,7 @@ export function useScoreFollower({ microphone, input, followTime }) {
 		context = null
 		active.value = false
 		held.value = false
+		quiet()
 		followTime(null)
 		microphone.release('follower')
 	}
@@ -322,5 +359,5 @@ export function useScoreFollower({ microphone, input, followTime }) {
 		onScopeDispose(destroy)
 	}
 
-	return { active, phase, held, error, start, stop, toggle, anchor, anchorAfterSeek, wait, destroy }
+	return { active, phase, held, error, busy, turnLead, nextTurnLead, start, stop, toggle, anchor, anchorAfterSeek, wait, destroy }
 }

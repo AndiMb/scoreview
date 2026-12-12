@@ -24,4 +24,15 @@ describe('followerStatusText', () => {
 		expect(of({ phase: 'lost' })).toBe('[Lost the place - tap the note where you are]')
 		expect(of({ phase: 'starting' })).toBe('[Listening - tap the note where the singing starts]')
 	})
+
+	it('names the states of the steady follower', () => {
+		expect(of({ phase: 'coasting' })).toBe('[Following]')
+		expect(of({ phase: 'holding' })).toBe('[Lost the place - tap the note where you are]')
+		expect(of({ phase: 'paused' })).toBe('[Waiting for the singing to go on]')
+	})
+
+	it('says so when the device is too busy to listen without gaps', () => {
+		expect(of({ phase: 'following', busy: true })).toBe('[Following - the device is busy, listening with gaps]')
+		expect(of({ phase: 'paused', busy: true })).toBe('[Waiting for the singing to go on]')
+	})
 })

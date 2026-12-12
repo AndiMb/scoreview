@@ -98,7 +98,8 @@ export function createFollowerTime({ coastMs = 1500, jumpMs = 400, pullPerSecond
 
 /**
  * The shown time between two reports of the follower worker: the last shown
- * place, run on at the measured tempo while the follower follows - the
+ * place, run on at the measured tempo while the follower follows or runs
+ * on without a match (lib/steadyFollower.js) - the
  * worker reports every 50 ms, the display draws at 60 Hz. Never further
  * than `maxAheadMs` past the report: a worker that stopped answering must
  * not carry the cursor on by itself. NaN while nothing is known, which
@@ -114,7 +115,7 @@ export function shownBetweenReports(report, nowMs, maxAheadMs = 250) {
 		return NaN
 	}
 	// Moved ahead to the next system (lib/voiceTurns.js): it waits there.
-	if (report.phase !== 'following' || report.snapped) {
+	if ((report.phase !== 'following' && report.phase !== 'coasting') || report.snapped) {
 		return report.shownMs
 	}
 	const since = Math.min(Math.max(0, nowMs - report.atMs), maxAheadMs)

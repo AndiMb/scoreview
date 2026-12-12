@@ -241,4 +241,56 @@ describe('useScoreFollower', () => {
 			follower.destroy()
 		})
 	})
+
+	it('tells the worker how early to turn, and keeps the choice on this device', async () => {
+		localStorage.removeItem('scoreview.followerTurnLead')
+		const { follower } = setup()
+		expect(follower.turnLead.value).toBe('normal')
+		await follower.start()
+		expect(worker.posted.map((m) => m.type)).toEqual(['init', 'lead'])
+		expect(worker.posted[1].turnLead).toBe('normal')
+		follower.nextTurnLead()
+		expect(follower.turnLead.value).toBe('early')
+		expect(worker.posted.at(-1)).toEqual({ type: 'lead', turnLead: 'early' })
+		expect(localStorage.getItem('scoreview.followerTurnLead')).toBe('early')
+		follower.nextTurnLead()
+		expect(follower.turnLead.value).toBe('short')
+		follower.destroy()
+		// The next viewer on this device starts with it.
+		const again = setup()
+		expect(again.follower.turnLead.value).toBe('short')
+		again.follower.destroy()
+		localStorage.removeItem('scoreview.followerTurnLead')
+	})
+
+	it('passes on the states of the steady follower and runs on while it coasts', async () => {
+		const { follower, shown, at } = setup()
+		await follower.start()
+		at(10)
+		follower.anchor(8000)
+		worker.report(10050, 8100, 'coasting')
+		expect(follower.phase.value).toBe('coasting')
+		at(10.15)
+		expect(shown()).toBeCloseTo(8200, 0)
+		worker.report(10200, 8250, 'paused')
+		expect(follower.phase.value).toBe('paused')
+		follower.destroy()
+	})
+
+	it('notices when the taps come with gaps', async () => {
+		const { follower, at } = setup()
+		await follower.start()
+		at(1)
+		follower.anchor(0)
+		expect(follower.busy.value).toBe(false)
+		// The main thread gets to tap only every 400 ms.
+		for (let ms = 1400; ms <= 13000; ms += 400) {
+			at(ms / 1000)
+			vi.advanceTimersByTime(50)
+		}
+		expect(follower.busy.value).toBe(true)
+		follower.wait()
+		expect(follower.busy.value).toBe(false)
+		follower.destroy()
+	})
 })

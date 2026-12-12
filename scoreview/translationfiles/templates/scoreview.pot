@@ -1733,6 +1733,22 @@ msgid "Wait"
 msgstr ""
 
 #: src/components/ScoreViewer.vue
+msgid "How early the page turns before a system ends"
+msgstr ""
+
+#: src/components/ScoreViewer.vue
+msgid "Turns: late"
+msgstr ""
+
+#: src/components/ScoreViewer.vue
+msgid "Turns: early"
+msgstr ""
+
+#: src/components/ScoreViewer.vue
+msgid "Turns: normal"
+msgstr ""
+
+#: src/components/ScoreViewer.vue
 msgid "The leader has moved on to another piece."
 msgstr ""
 
@@ -2797,11 +2813,19 @@ msgid "Listening - tap the note where the singing starts"
 msgstr ""
 
 #: src/lib/followerStatusText.js
+msgid "Following - the device is busy, listening with gaps"
+msgstr ""
+
+#: src/lib/followerStatusText.js
 msgid "Following"
 msgstr ""
 
 #: src/lib/followerStatusText.js
 msgid "Lost the place - tap the note where you are"
+msgstr ""
+
+#: src/lib/followerStatusText.js
+msgid "Waiting for the singing to go on"
 msgstr ""
 
 #: src/lib/shareRefusals.js

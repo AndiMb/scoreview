@@ -94,7 +94,7 @@
 				<div
 					v-if="followerStatus"
 					class="scoreview-follower-status"
-					:class="{ 'scoreview-follower-status--quiet': scoreFollower.phase === 'following' && !scoreFollower.error }">
+					:class="{ 'scoreview-follower-status--quiet': ['following', 'coasting'].includes(scoreFollower.phase) && !scoreFollower.busy && !scoreFollower.error }">
 					<span role="status">{{ followerStatus }}</span>
 					<!-- An error stays until it is read: a real button, reachable by keyboard. -->
 					<NcButton
@@ -115,6 +115,15 @@
 						size="small"
 						@click.stop="scoreFollower.wait()">
 						{{ t('Wait') }}
+					</NcButton>
+					<!-- How early the page turns: one button that steps through the three leads. -->
+					<NcButton
+						v-if="scoreFollower.active && !scoreFollower.error"
+						variant="tertiary"
+						size="small"
+						:title="t('How early the page turns before a system ends')"
+						@click.stop="scoreFollower.nextTurnLead()">
+						{{ scoreFollower.turnLead === 'short' ? t('Turns: late') : scoreFollower.turnLead === 'early' ? t('Turns: early') : t('Turns: normal') }}
 					</NcButton>
 				</div>
 				<NcNoteCard v-if="leaderMovedTo" type="info" class="scoreview-follow-moved">
@@ -614,6 +623,7 @@ export default {
 			active: scoreFollower.active.value,
 			phase: scoreFollower.phase.value,
 			held: scoreFollower.held.value,
+			busy: scoreFollower.busy.value,
 		}, (text) => translate('scoreview', text)))
 
 		// The switches of the bar by tool id (lib/barGroups.js PINNABLE,
