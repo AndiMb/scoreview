@@ -47,6 +47,23 @@ describe('createFollowDisplay', () => {
 		expect(display().shown({ ...following, phase: 'holding', running: false }, 14000).shownMs).toBe(14000)
 	})
 
+	it('does not turn back when the singers breathe after the turn', () => {
+		const d = display()
+		expect(d.shown(following, 14200).shownMs).toBe(16000)
+		// A breath: the follower's display stands, the phase stays.
+		expect(d.shown({ ...following, running: false }, 14300)).toEqual({ shownMs: 16000, snapped: true })
+		expect(d.shown({ ...following, phase: 'paused', running: false }, 14300).shownMs).toBe(16000)
+		expect(d.shown({ ...following, phase: 'holding', running: false }, 14300).shownMs).toBe(16000)
+		expect(d.shown(following, 14400).shownMs).toBe(16000)
+	})
+
+	it('goes back only by a tap', () => {
+		const d = display()
+		expect(d.shown(following, 14200).shownMs).toBe(16000)
+		d.anchor(4000)
+		expect(d.shown(following, 4000).shownMs).toBe(4000)
+	})
+
 	it('does not turn away from a place the singer just tapped in the last bar', () => {
 		const d = display()
 		d.anchor(14500)

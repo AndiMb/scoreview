@@ -133,6 +133,10 @@ export function createSteadyFollower(reference, options = {}) {
 	let ensemble = null
 	let voicePart = null
 	let lastAt = null
+	// Time since the last tap not yet counted as a frame, in frames.
+	let frameRest = 0
+	// The display is ahead of the sound and waits for it.
+	let waiting = false
 	// How long the sound has been followed without a break, for the coasting budget.
 	let followedMs = 0
 	let unmatchedSince = null
@@ -179,6 +183,8 @@ export function createSteadyFollower(reference, options = {}) {
 		pending = null
 		jumped = true
 		lastAt = atMs
+		frameRest = 0
+		waiting = false
 	}
 
 	/**
@@ -206,7 +212,12 @@ export function createSteadyFollower(reference, options = {}) {
 			runOn(atMs)
 			const heard = chroma ? clearVoiceMidi(frame.voice) : null
 			const voice = heard === null ? null : heard - tuning.cents / 100
-			const frames = clamp(Math.round(Math.min(passedMs, o.maxGapMs) / frameMs), 1, Math.round(o.maxGapMs / frameMs))
+			// Taps rarely come a whole number of frames apart: the rest is
+			// carried, or a timer stretched to 74 ms would count as one
+			// frame every time and the tempo would read 1.5.
+			const exact = Math.min(passedMs, o.maxGapMs) / frameMs + frameRest
+			const frames = clamp(Math.round(exact), 1, Math.round(o.maxGapMs / frameMs))
+			frameRest = clamp(exact - frames, -1, 1)
 			remember(chroma, frames)
 			const result = warp.step(chroma, onset, voice, frames)
 			matched = result.matched
@@ -235,7 +246,7 @@ export function createSteadyFollower(reference, options = {}) {
 			tuningCents: tuning.cents,
 			matched,
 			jumped,
-			running,
+			running: running && !waiting,
 		}
 		jumped = false
 		return last
@@ -248,7 +259,9 @@ export function createSteadyFollower(reference, options = {}) {
 	 */
 	function runOn(atMs) {
 		if (running) {
-			shown = Math.min(endMs, shown + Math.max(0, atMs - shownAt) * tempo)
+			// Not through a stall: a page that slept for half a minute has
+			// heard nothing of it, and the path is not moved on either.
+			shown = Math.min(endMs, shown + clamp(atMs - shownAt, 0, o.maxGapMs) * tempo)
 		}
 		shownAt = atMs
 	}
@@ -285,6 +298,9 @@ export function createSteadyFollower(reference, options = {}) {
 		shown = gap >= 0
 			? shown + Math.min(gap * share, o.catchUpMaxMs)
 			: Math.max(before, shown + gap * share)
+		// Held back to where it stood: whoever draws between two taps must
+		// not run it on.
+		waiting = gap < 0 && shown === before
 	}
 
 	function onUnfitting(atMs) {
@@ -297,6 +313,7 @@ export function createSteadyFollower(reference, options = {}) {
 				return
 			}
 			phase = 'coasting'
+			waiting = false
 			coastSince = atMs
 			coastBudgetMs = Math.min(o.coastMaxMs, followedMs)
 			reanchoredAt = atMs
@@ -413,7 +430,7 @@ export function createSteadyFollower(reference, options = {}) {
 		if (shown === null) {
 			return null
 		}
-		return running ? Math.min(endMs, shown + Math.max(0, nowMs - shownAt) * tempo) : shown
+		return running && !waiting ? Math.min(endMs, shown + clamp(nowMs - shownAt, 0, o.maxGapMs) * tempo) : shown
 	}
 
 	return {

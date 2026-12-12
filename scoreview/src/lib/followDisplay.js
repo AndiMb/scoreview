@@ -26,6 +26,11 @@ export function createFollowDisplay({ reference, systemStartsMs, barStartsMs }) 
 	// A place tapped inside a turn window: the singer wants to see that
 	// place, so the boundary it belongs to is not turned to ahead of time.
 	let tappedBeforeMs = null
+	// The furthest time shown since the last tap. The display never goes
+	// back by itself: a breath after the turn (the follower's display stands,
+	// its place lies before the boundary again) would turn the page back and,
+	// with the next note, forward again.
+	let furthestMs = null
 
 	const ahead = (ms, tempoRatio) => snapAhead({ boundariesMs, barStartsMs, ms, tempoRatio, lead })
 
@@ -44,6 +49,7 @@ export function createFollowDisplay({ reference, systemStartsMs, barStartsMs }) 
 	function anchor(scoreMs) {
 		const snapped = ahead(scoreMs, 1)
 		tappedBeforeMs = snapped !== scoreMs ? snapped : null
+		furthestMs = null
 	}
 
 	/**
@@ -57,11 +63,11 @@ export function createFollowDisplay({ reference, systemStartsMs, barStartsMs }) 
 		}
 		const moving = (state.phase === 'following' || state.phase === 'coasting') && state.running !== false
 		if (!moving) {
-			return { shownMs: placeMs, snapped: true }
+			return { shownMs: keep(placeMs), snapped: true }
 		}
 		if (tappedBeforeMs !== null) {
 			if (placeMs < tappedBeforeMs) {
-				return { shownMs: placeMs, snapped: false }
+				return { shownMs: keep(placeMs), snapped: false }
 			}
 			tappedBeforeMs = null
 		}
@@ -73,8 +79,13 @@ export function createFollowDisplay({ reference, systemStartsMs, barStartsMs }) 
 			}
 			shownMs = snapToTurn(voiceWindows.get(state.voice), shownMs)
 		}
-		shownMs = Math.max(shownMs, ahead(placeMs, state.tempoRatio || 1))
+		shownMs = keep(Math.max(shownMs, ahead(placeMs, state.tempoRatio || 1)))
 		return { shownMs, snapped: shownMs !== placeMs }
+	}
+
+	function keep(ms) {
+		furthestMs = furthestMs === null ? ms : Math.max(furthestMs, ms)
+		return furthestMs
 	}
 
 	return { setLead, anchor, shown }

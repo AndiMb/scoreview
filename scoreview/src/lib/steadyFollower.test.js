@@ -214,6 +214,47 @@ describe('createSteadyFollower', () => {
 		}
 	})
 
+	it('measures the tempo right when the taps come at an odd interval', () => {
+		const follower = started()
+		// A stretched timer: 74 ms is neither one frame nor two.
+		const taps = run(follower, 0, 20000, frameAt, 74)
+		const tempo = follower.state().tempoRatio
+		expect(tempo).toBeGreaterThan(0.9)
+		expect(tempo).toBeLessThan(1.1)
+		expect(Math.abs(taps.at(-1).shownMs - taps.at(-1).atMs)).toBeLessThan(400)
+		// Running on from there does not overshoot.
+		const from = taps.at(-1).atMs + 74
+		const blurred = run(follower, from, from + 4000, noise, 74)
+		expect(Math.abs(blurred.at(-1).shownMs - blurred.at(-1).atMs)).toBeLessThan(700)
+	})
+
+	it('does not carry the display through a long stall', () => {
+		const follower = started()
+		run(follower, 0, 10000, frameAt)
+		// The page was asleep for half a minute.
+		const state = follower.step(noise(), 40000)
+		expect(follower.shownMs(40000)).toBeLessThan(14000)
+		expect(['following', 'coasting', 'holding']).toContain(state.phase)
+	})
+
+	it('says the display stands while it waits for the choir to catch up', () => {
+		const follower = started()
+		run(follower, 0, 20000, frameAt)
+		// The choir is three seconds behind the display.
+		let waited = 0
+		let before = null
+		for (let at = 20000; at < 30000; at += 50) {
+			const state = follower.step(frameAt(at - 3000), at)
+			const now = follower.shownMs(at)
+			if (now === before && state.phase === 'following') {
+				expect(state.running).toBe(false)
+				waited++
+			}
+			before = now
+		}
+		expect(waited).toBeGreaterThan(10)
+	})
+
 	it('follows a choir at half the tempo and through a held chord', () => {
 		const follower = started()
 		const slow = run(follower, 0, 20000, (at) => frameAt(at / 2))
