@@ -317,9 +317,11 @@ export function viewRanges(rows, first, visible) {
  * @param {'classic'|'steady'} [options.follower] which follower runs
  * @param {'policy'|'display'} [options.turns] how the view moves: by the turn policy of
  *   lib/followTurn.js, or as the viewer does it - the view shows the row the displayed time is in
+ * @param {(shownMs: ?number, state: object) => ?number} [options.display] what the view hangs on, from the
+ *   follower's time - lib/turnAhead.js in the viewer; the replay still reports the follower's own time
  * @return {{replay: import('../../src/lib/followMetrics.js').ReplayFrame[], metrics: object, steady: object}}
  */
-export function followFrames(frames, reference, truth, { measureStartsMs, measureIds = null, rows, anchored = false, anchorRuns = false, anchorLeadMs = 0, visibleRows = 2, view = 'start', follower: kind = 'classic', turns = 'policy', ...options }) {
+export function followFrames(frames, reference, truth, { measureStartsMs, measureIds = null, rows, anchored = false, anchorRuns = false, anchorLeadMs = 0, visibleRows = 2, view = 'start', follower: kind = 'classic', turns = 'policy', display = null, ...options }) {
 	const follower = createFollower(kind, reference, options)
 	const start = truth.find((t) => t.scoreMs !== null) ?? { atMs: 0, scoreMs: 0 }
 	if (anchored) {
@@ -347,7 +349,7 @@ export function followFrames(frames, reference, truth, { measureStartsMs, measur
 		const state = follower.step(frame, frame.atMs)
 		const shownMs = follower.shownMs(frame.atMs)
 		const next = turns === 'display'
-			? displayTurn({ first, visible: visibleRows, rows, shownMs })
+			? displayTurn({ first, visible: visibleRows, rows, shownMs: display ? display(shownMs, state) : shownMs })
 			: decideTurn({ first, visible: visibleRows, rows, state })
 		if (next !== null) {
 			first = next
