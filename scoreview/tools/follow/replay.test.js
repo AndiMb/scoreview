@@ -83,6 +83,14 @@ describe('score follower on synthetic cases (regression net, not proof)', () => 
 	// Each case renders and follows 40-80 s of sound: a few seconds per test.
 	const slow = 30000
 
+	it('shows the rows the displayed time is in, as the viewer does, without a leap on a straight run', () => {
+		const { replay, steady } = followCase(syntheticCase('straight'), { anchored: true, turns: 'display' })
+		expect(steady.jumps).toEqual([])
+		const slices = replay.map((f) => f.slice)
+		expect(slices.every((s, i) => i === 0 || s >= slices[i - 1])).toBe(true)
+		expect(slices.at(-1)).toBeGreaterThan(slices[0])
+	}, slow)
+
 	it('follows partial ensembles from an anchor: tenor alone, piano with soprano, bass alone (F24)', () => {
 		const { metrics } = followCase(syntheticCase('partial'), { anchored: true })
 		expect(metrics.a1WithinOneBar).toBeGreaterThan(0.95)

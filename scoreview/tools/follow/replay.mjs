@@ -5,7 +5,7 @@
 // acceptance figures (lib/followMetrics.js) repeatable.
 
 import { analyserSpectrum, chroma36, createTuningState, fftSizeFor, fold12, similarity, spectrumLevelDb } from '../../src/lib/chroma.js'
-import { followMetrics } from '../../src/lib/followMetrics.js'
+import { followMetrics, steadyMetrics } from '../../src/lib/followMetrics.js'
 import { buildFollowReference } from '../../src/lib/followRef.js'
 import { decideTurn, rowAt } from '../../src/lib/followTurn.js'
 import { createScoreFollower } from '../../src/lib/scoreFollower.js'
@@ -313,10 +313,13 @@ export function viewRanges(rows, first, visible) {
  * @param {number} [options.anchorLeadMs] how long before the first sung note that tap comes
  *   (a bar entered by hand) instead of searching from cold
  * @param {number} [options.visibleRows]
- * @return {{replay: import('../../src/lib/followMetrics.js').ReplayFrame[], metrics: object}}
+ * @param {'classic'|'steady'} [options.follower] which follower runs
+ * @param {'policy'|'display'} [options.turns] how the view moves: by the turn policy of
+ *   lib/followTurn.js, or as the viewer does it - the view shows the row the displayed time is in
+ * @return {{replay: import('../../src/lib/followMetrics.js').ReplayFrame[], metrics: object, steady: object}}
  */
-export function followFrames(frames, reference, truth, { measureStartsMs, measureIds = null, rows, anchored = false, anchorRuns = false, anchorLeadMs = 0, visibleRows = 2, view = 'start', ...options }) {
-	const follower = createScoreFollower(reference, options)
+export function followFrames(frames, reference, truth, { measureStartsMs, measureIds = null, rows, anchored = false, anchorRuns = false, anchorLeadMs = 0, visibleRows = 2, view = 'start', follower: kind = 'classic', turns = 'policy', ...options }) {
+	const follower = createFollower(kind, reference, options)
 	const start = truth.find((t) => t.scoreMs !== null) ?? { atMs: 0, scoreMs: 0 }
 	if (anchored) {
 		follower.anchor(start.scoreMs, start.atMs)
@@ -341,14 +344,17 @@ export function followFrames(frames, reference, truth, { measureStartsMs, measur
 			nextRun++
 		}
 		const state = follower.step(frame, frame.atMs)
-		const next = decideTurn({ first, visible: visibleRows, rows, state })
+		const shownMs = follower.shownMs(frame.atMs)
+		const next = turns === 'display'
+			? displayTurn({ first, visible: visibleRows, rows, shownMs })
+			: decideTurn({ first, visible: visibleRows, rows, state })
 		if (next !== null) {
 			first = next
 		}
 		return {
 			atMs: frame.atMs,
 			truthMs: truthAt(truth, frame.atMs),
-			shownMs: follower.shownMs(frame.atMs),
+			shownMs,
 			confirmedMs: state.confirmedMs,
 			jumped: state.jumped,
 			matched: state.matched,
@@ -358,5 +364,35 @@ export function followFrames(frames, reference, truth, { measureStartsMs, measur
 			slice: first,
 		}
 	})
-	return { replay, metrics: followMetrics(replay, { measureStartsMs, measureIds, slices: rows, visibleRows }) }
+	return { replay, metrics: followMetrics(replay, { measureStartsMs, measureIds, slices: rows, visibleRows }), steady: steadyMetrics(replay) }
+}
+
+function createFollower(kind, reference, options) {
+	if (kind === 'steady') {
+		throw new Error('steady follower not built yet')
+	}
+	return createScoreFollower(reference, options)
+}
+
+/**
+ * The viewer's turning: cursor, scrolling and system band hang on the
+ * displayed time, so the view moves when that time leaves the rows on
+ * screen - to the row it is in.
+ *
+ * @param {object} input
+ * @param {number} input.first first row shown now
+ * @param {number} input.visible how many rows fit
+ * @param {Array<{fromMs:number, toMs:number}>} input.rows
+ * @param {?number} input.shownMs displayed time
+ * @return {?number} the new first row, or null to stay
+ */
+export function displayTurn({ first, visible, rows, shownMs }) {
+	if (!Number.isFinite(shownMs) || rows.length === 0) {
+		return null
+	}
+	const here = rowAt(rows, shownMs)
+	if (here >= first && here <= first + Math.max(1, visible) - 1) {
+		return null
+	}
+	return Math.max(0, Math.min(here, rows.length - Math.max(1, visible)))
 }
