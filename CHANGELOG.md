@@ -8,11 +8,39 @@ All notable changes to ScoreView. The format follows
 
 ### Changed
 
+- Turn pages by listening follows steadily and no longer leaps across the
+  score while the choir sings through. The follower used to count the
+  taps it takes from the microphone as 50 ms each; a phone that is busy
+  rendering, scrolling and turning the page misses taps, the follower
+  fell behind, declared itself lost, searched the whole piece and jumped
+  - the faster the piece, the more often. It now reckons with the time
+  that has passed, matches only around the current place and corrects
+  itself no further than a few bars either side. Measured on phone
+  recordings with every fifth tap missing: bars within one bar 99.7 %
+  and no leap, where it was 60 % and nine leaps.
+- Where it hears badly, the follower runs on at the last tempo and keeps
+  turning - for as long as it has followed before, eight seconds at most
+  - instead of stopping. Only then does it stand and ask for a tap. In
+  silence it waits and goes on with the singing. The displayed place
+  never moves back by itself; only a tap sets it back.
+- The place after an interruption is no longer searched across the piece:
+  further away than a few bars, tap the note where the singing starts
+  again.
 - The sidecar's `engine` renderer keeps a converter process started ahead
   for each conversion slot, so a score or a display variant is ready about
   0.5 s sooner. Each process still converts one score only, locked in to a
   directory of its own. `SCOREVIEW_ENGINE_SPARES` sets how many wait
   (about 85 MB each); `0` turns it off.
+
+### Added
+
+- Turn pages by listening turns earlier: the next system is shown from the
+  start of the last bar before it, at least two seconds ahead, so the next
+  notes and words can be read in time. A button next to the follower's
+  status steps through late, normal and early; the choice is kept on the
+  device.
+- The follower's status says when the device is too busy to listen
+  without gaps.
 
 ## [1.33.2] – 2026-12-07
 
