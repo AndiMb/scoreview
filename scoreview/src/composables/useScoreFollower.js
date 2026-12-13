@@ -217,8 +217,10 @@ export function useScoreFollower({ microphone, input, followTime }) {
 		listenFromMs = atMs
 		held.value = false
 		quiet()
-		// Shown at once, not 50 ms later with the worker's next report.
-		report = { atMs, shownMs: scoreMs, tempoRatio: 1, phase: 'following' }
+		// Shown at once, not 50 ms later with the worker's next report - and
+		// standing there until it comes: nothing was heard yet, and a cursor
+		// run on from the tap would be put back by the first report.
+		report = { atMs, shownMs: scoreMs, tempoRatio: 1, phase: 'following', snapped: true }
 		phase.value = 'following'
 	}
 

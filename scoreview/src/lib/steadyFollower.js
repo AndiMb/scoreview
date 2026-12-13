@@ -246,7 +246,9 @@ export function createSteadyFollower(reference, options = {}) {
 			tuningCents: tuning.cents,
 			matched,
 			jumped,
-			running: running && !waiting,
+			// Nor past the end: within the last frame there is nothing to
+			// run on to, and whoever draws between two taps would overrun.
+			running: running && !waiting && shown < endMs - frameMs,
 		}
 		jumped = false
 		return last

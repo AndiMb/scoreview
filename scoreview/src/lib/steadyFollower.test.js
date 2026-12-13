@@ -197,6 +197,21 @@ describe('createSteadyFollower', () => {
 		expect(Math.max(...taps.map((t) => t.shownMs))).toBeLessThanOrEqual(DURATION)
 	})
 
+	it('says the display stands once it has reached the end', () => {
+		const follower = createSteadyFollower(reference, { windowMs: 0 })
+		follower.anchor(DURATION - 5000, 0)
+		// The last chord is held on after the end.
+		const atEnd = []
+		for (let at = 0; at < 7000; at += 50) {
+			const state = follower.step(frameAt(Math.min(DURATION - 50, DURATION - 5000 + at)), at)
+			if (DURATION - follower.shownMs(at) < 50 && state.phase !== 'holding') {
+				atEnd.push(state.running)
+			}
+		}
+		expect(atEnd.length).toBeGreaterThan(5)
+		expect(atEnd).not.toContain(true)
+	})
+
 	it('keeps following when taps go missing', () => {
 		const follower = started()
 		run(follower, 0, 5000, frameAt)

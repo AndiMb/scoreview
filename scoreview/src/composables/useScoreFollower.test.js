@@ -277,6 +277,16 @@ describe('useScoreFollower', () => {
 		follower.destroy()
 	})
 
+	it('stands on the tapped note until the worker answers', async () => {
+		const { follower, shown, at } = setup()
+		await follower.start()
+		at(10)
+		follower.anchor(8000)
+		at(10.04)
+		expect(shown()).toBe(8000)
+		follower.destroy()
+	})
+
 	it('notices when the taps come with gaps', async () => {
 		const { follower, at } = setup()
 		await follower.start()

@@ -6,6 +6,13 @@ All notable changes to ScoreView. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Turn pages by listening: the cursor stays on a tapped note until the
+  follower has heard something, instead of creeping on for a moment and
+  being put back, and it no longer runs a little past the last note at
+  the end of a piece.
+
 ## [1.34.0] – 2026-12-12
 
 ### Changed
