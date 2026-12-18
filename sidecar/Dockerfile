@@ -37,7 +37,7 @@ ARG MUSESCORE_APPIMAGE_SHA256=afd44bd4917225b6ec6e7030ed2e9085250ac5f33e5ff617d7
 # first line with the stable permission model (`--permission`, 22.13), which
 # locks each run in (scoreview_sidecar/engine.py). Find the digest with
 #   docker buildx imagetools inspect node:22-bookworm-slim   (line "Digest:")
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS converter
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS converter
 WORKDIR /opt/scoreview-converter
 COPY scoreview/converter/package.json scoreview/converter/package-lock.json ./
 # With @librescore/fonts: the app's release leaves the CJK fonts out because
