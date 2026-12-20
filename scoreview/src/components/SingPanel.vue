@@ -24,7 +24,7 @@
 		<div class="scoreview-sing-row">
 			<NcButton :pressed="active" variant="primary" @click="$emit('toggle')">
 				<template #icon>
-					<Microphone :size="20" />
+					<MicrophoneIcon :size="20" />
 				</template>
 				{{ active ? t('Stop scoring') : t('Start scoring') }}
 			</NcButton>
@@ -165,7 +165,7 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import Close from 'vue-material-design-icons/Close.vue'
 import Delete from 'vue-material-design-icons/Delete.vue'
-import Microphone from 'vue-material-design-icons/Microphone.vue'
+import MicrophoneIcon from 'vue-material-design-icons/Microphone.vue'
 import Repeat from 'vue-material-design-icons/Repeat.vue'
 import { translate } from '../l10n.js'
 import { labelText } from '../lib/singLane.js'
@@ -173,7 +173,7 @@ import { labelText } from '../lib/singLane.js'
 export default {
 	name: 'SingPanel',
 
-	components: { Close, Delete, Microphone, NcButton, NcCheckboxRadioSwitch, NcNoteCard, Repeat },
+	components: { Close, Delete, MicrophoneIcon, NcButton, NcCheckboxRadioSwitch, NcNoteCard, Repeat },
 
 	props: {
 		active: { type: Boolean, default: false },
