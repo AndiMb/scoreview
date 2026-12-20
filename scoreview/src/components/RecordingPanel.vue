@@ -256,7 +256,7 @@
 			</NcNoteCard>
 			<NcButton :pressed="live" class="scoreview-intonation-live" @click="$emit('toggleLive')">
 				<template #icon>
-					<Microphone :size="20" />
+					<MicrophoneIcon :size="20" />
 				</template>
 				{{ live ? t('Stop live intonation') : t('Live intonation') }}
 			</NcButton>
@@ -373,7 +373,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import AccountMusic from 'vue-material-design-icons/AccountMusic.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import Delete from 'vue-material-design-icons/Delete.vue'
-import Microphone from 'vue-material-design-icons/Microphone.vue'
+import MicrophoneIcon from 'vue-material-design-icons/Microphone.vue'
 import Play from 'vue-material-design-icons/Play.vue'
 import RecordRec from 'vue-material-design-icons/RecordRec.vue'
 import StopIcon from 'vue-material-design-icons/Stop.vue'
@@ -396,7 +396,7 @@ export default {
 		AccountMusic,
 		Close,
 		Delete,
-		Microphone,
+		MicrophoneIcon,
 		NcButton,
 		NcCheckboxRadioSwitch,
 		NcLoadingIcon,

@@ -95,11 +95,11 @@ DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
 //
 // Die Zeilenumbrueche in beiden Listen sind bewusst gruppiert (Struktur /
 // Formen / Text / Verlaeufe bzw. Geometrie / Fuellung / Strich / Schrift) und
-// deshalb hier von `exp-list-style` ausgenommen: bei einer Allowlist IST die
+// deshalb hier von `list-style` ausgenommen: bei einer Allowlist IST die
 // Liste der sicherheitsrelevante Inhalt, und die Gruppierung sagt, warum ein
 // Eintrag drinsteht. Ein Eintrag pro Zeile macht daraus 74 Zeilen ohne diese
 // Aussage.
-/* eslint-disable @stylistic/exp-list-style */
+/* eslint-disable @stylistic/list-style */
 const ALLOWED_TAGS = [
 	'svg', 'g', 'defs', 'symbol', 'title', 'desc', 'metadata',
 	'path', 'polyline', 'polygon', 'line', 'rect', 'circle', 'ellipse',
@@ -118,7 +118,7 @@ const ALLOWED_ATTR = [
 	'clip-path', 'clip-rule', 'mask', 'patternUnits', 'preserveAspectRatio',
 	'version', 'xmlns', 'xmlns:xlink',
 ]
-/* eslint-enable @stylistic/exp-list-style */
+/* eslint-enable @stylistic/list-style */
 
 /**
  * Stellt jeder `id` und jeder Referenz darauf `prefix` voran.

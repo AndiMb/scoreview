@@ -25,7 +25,7 @@
 			<NcButton :variant="active ? 'secondary' : 'primary'" @click="$emit('toggle')">
 				<template #icon>
 					<MicrophoneOff v-if="active" :size="20" />
-					<Microphone v-else :size="20" />
+					<MicrophoneIcon v-else :size="20" />
 				</template>
 				{{ active ? t('Stop') : t('Start tuner') }}
 			</NcButton>
@@ -57,7 +57,7 @@
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
-import Microphone from 'vue-material-design-icons/Microphone.vue'
+import MicrophoneIcon from 'vue-material-design-icons/Microphone.vue'
 import MicrophoneOff from 'vue-material-design-icons/MicrophoneOff.vue'
 import TunerNeedle from './TunerNeedle.vue'
 import { translate } from '../l10n.js'
@@ -70,7 +70,7 @@ export default {
 	name: 'TunerPanel',
 
 	components: {
-		Microphone,
+		MicrophoneIcon,
 		MicrophoneOff,
 		NcButton,
 		TunerNeedle,

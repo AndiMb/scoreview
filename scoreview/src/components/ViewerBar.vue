@@ -400,6 +400,15 @@
 									first note.
 								-->
 								<legend>{{ t('Starting note') }}</legend>
+								<!--
+									buttonVariant is deprecated in favour of
+									NcRadioGroup, which brings its own fieldset
+									and label. Moving over changes the markup and
+									the look of this group, so it is a change of
+									its own to be checked on a phone - not a side
+									effect of a linter update.
+								-->
+								<!-- eslint-disable @nextcloud/no-deprecated-library-props -->
 								<div class="scoreview-tone-modes">
 									<NcCheckboxRadioSwitch
 										:modelValue="startTone.mode"
@@ -424,6 +433,7 @@
 										{{ t('My note') }}
 									</NcCheckboxRadioSwitch>
 								</div>
+								<!-- eslint-enable @nextcloud/no-deprecated-library-props -->
 							</fieldset>
 							<ToolSwitch
 								v-else-if="toolKind(id) === 'switch'"
