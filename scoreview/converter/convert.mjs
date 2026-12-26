@@ -40,9 +40,10 @@ import { createRequire } from 'module'
 import { cpus } from 'os'
 import { dirname, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
-import { checkLyrics, checkMeters, checkPromises, checkScoreFacts, checkVariant, toPositions, toVariantMeta } from './lib/artifacts.mjs'
-import { ConversionError, exitCodeOf } from './lib/errors.mjs'
-import { engineViewOptions, parseVariantKey } from './lib/variantKey.mjs'
+import { checkLyrics, checkMeters, checkPromises, checkScoreFacts, checkVariant } from './lib/artifacts.mjs'
+import { renderBase, renderVariant } from './lib/engineRun.mjs'
+import { exitCodeOf } from './lib/errors.mjs'
+import { parseVariantKey } from './lib/variantKey.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -165,30 +166,7 @@ async function convert(msczPath, fontVerzeichnis) {
 	await Engine.ready
 	const score = await Engine.load('mscz', readFileSync(msczPath), await loadFonts(fontVerzeichnis))
 
-	const pageCount = await score.npages()
-	if (pageCount < 1) {
-		throw new ConversionError('no_pages', 'The engine returned no SVG page.')
-	}
-
-	const pages = []
-	for (let i = 0; i < pageCount; i++) {
-		// Ohne den Parameter fuer den Hintergrund - die Engine malt trotzdem
-		// einen deckend weissen Pfad ueber die volle viewBox, wie MuseScore
-		// im Sidecar (M9), nur ohne class-Attribut. Das ist nicht schaedlich,
-		// aber auch nicht wegzuschalten: Der Cursor liegt HINTER dem SVG, und
-		// der Viewer nimmt deshalb beide Schreibweisen dieses einen Pfades auf
-		// fill:none zurueck (ScorePage.vue). Wird der Pfad hier je entbehrlich,
-		// gilt weiterhin: das Papierweiss kommt aus dem CSS der Seite.
-		pages.push(await score.saveSvg(i))
-	}
-
-	const result = {
-		pages,
-		midi: await score.saveMidi(),
-		timing: toPositions(JSON.parse(await score.savePositions(true))),
-		measures: toPositions(JSON.parse(await score.savePositions(false))),
-		meta: await score.metadata(),
-	}
+	const result = await renderBase(score)
 
 	// Kein score.destroy(): dieser Prozess konvertiert genau eine Partitur (der
 	// Selbsttest acht winzige: fuenf Partituren, dazu drei Varianten aus
@@ -218,34 +196,7 @@ async function convertVariant(msczPath, key, fontVerzeichnis) {
 	await Engine.ready
 	const score = await Engine.load('mscz', readFileSync(msczPath), await loadFonts(fontVerzeichnis))
 
-	if (variant.source.kind === 'ex') {
-		const stored = (await score.metadata()).excerpts ?? []
-		if (variant.source.index >= stored.length) {
-			throw new Error(`The score has no stored part ${variant.source.index} (it has ${stored.length}).`)
-		}
-		await score.setExcerptId(variant.source.index)
-	} else if (variant.source.kind === 'part') {
-		const [id] = await score.generateExcerpts([variant.source.partId])
-		await score.setExcerptId(id)
-	}
-	await score.applyView(engineViewOptions(variant))
-
-	const pageCount = await score.npages()
-	if (pageCount < 1) {
-		throw new ConversionError('no_pages', 'The engine returned no SVG page.')
-	}
-	const pages = []
-	for (let i = 0; i < pageCount; i++) {
-		pages.push(await score.saveSvg(i))
-	}
-	return {
-		pages,
-		timing: toPositions(JSON.parse(await score.savePositions(true))),
-		// Measures numbered as the full score numbers them (I2): a part's
-		// multimeasure rest stands for every measure it covers.
-		measures: toPositions(JSON.parse(await score.savePositions(false, true))),
-		meta: toVariantMeta(await score.metadata(), await score.viewMapping(), key),
-	}
+	return renderVariant(score, key, variant)
 }
 
 /**

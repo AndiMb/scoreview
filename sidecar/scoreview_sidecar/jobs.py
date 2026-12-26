@@ -196,6 +196,20 @@ def run_conversion(job_id: str, input_path: Path, workdir: Path):
             _convert(job_id, input_path, workdir, display)
 
 
+def _artifact_files(directory: Path, pages: list[Path], midi: bool = True) -> dict:
+    """What the artifact route serves for a finished job (app.py) - a variant
+    has no MIDI, it plays the base's."""
+    files = {
+        "pages": pages,
+        "timingJson": directory / "timing.json",
+        "measuresJson": directory / "measures.json",
+        "metaJson": directory / "meta.json",
+    }
+    if midi:
+        files["midi"] = directory / "score.mid"
+    return files
+
+
 def _convert_with_engine(job_id: str, input_path: Path, workdir: Path):
     """The engine writes the artifacts as files itself - nothing to parse
     here, they already have the app's cache form (E3)."""
@@ -206,13 +220,7 @@ def _convert_with_engine(job_id: str, input_path: Path, workdir: Path):
             job_id,
             status="ready",
             completedAt=time.monotonic(),
-            files={
-                "pages": pages,
-                "midi": out_dir / "score.mid",
-                "timingJson": out_dir / "timing.json",
-                "measuresJson": out_dir / "measures.json",
-                "metaJson": out_dir / "meta.json",
-            },
+            files=_artifact_files(out_dir, pages, midi=True),
         )
     except Exception as exc:  # noqa: BLE001 - reported via the status API, not re-raised
         done = _fail(job_id, exc)
@@ -264,12 +272,7 @@ def run_variant(uploaded_file, key: str, base_timing, base_measures) -> str:
             job_id,
             status="ready",
             completedAt=time.monotonic(),
-            files={
-                "pages": pages,
-                "timingJson": out_dir / "timing.json",
-                "measuresJson": out_dir / "measures.json",
-                "metaJson": out_dir / "meta.json",
-            },
+            files=_artifact_files(out_dir, pages, midi=False),
         )
         return job_id
     except BaseException:
@@ -293,17 +296,10 @@ def _convert(job_id: str, input_path: Path, workdir: Path, display: int):
             page_path.write_bytes(base64.b64decode(svg_b64))
             page_files.append(page_path)
 
-        midi_path = workdir / "score.mid"
-        midi_path.write_bytes(base64.b64decode(media["midi"]))
-
-        timing_path = workdir / "timing.json"
-        timing_path.write_text(json.dumps(parse_pos_xml(media["sposXML"])), encoding="utf-8")
-
-        measures_path = workdir / "measures.json"
-        measures_path.write_text(json.dumps(parse_pos_xml(media["mposXML"])), encoding="utf-8")
-
-        meta_path = workdir / "meta.json"
-        meta_path.write_text(json.dumps(media.get("metadata") or {}), encoding="utf-8")
+        (workdir / "score.mid").write_bytes(base64.b64decode(media["midi"]))
+        (workdir / "timing.json").write_text(json.dumps(parse_pos_xml(media["sposXML"])), encoding="utf-8")
+        (workdir / "measures.json").write_text(json.dumps(parse_pos_xml(media["mposXML"])), encoding="utf-8")
+        (workdir / "meta.json").write_text(json.dumps(media.get("metadata") or {}), encoding="utf-8")
 
         # pngs/pdf/mxml never reach this point - run_score_media drops them
         # right after parsing (see docs/architecture.md M2).
@@ -312,13 +308,7 @@ def _convert(job_id: str, input_path: Path, workdir: Path, display: int):
             job_id,
             status="ready",
             completedAt=time.monotonic(),
-            files={
-                "pages": page_files,
-                "midi": midi_path,
-                "timingJson": timing_path,
-                "measuresJson": measures_path,
-                "metaJson": meta_path,
-            },
+            files=_artifact_files(workdir, page_files),
         )
     except Exception as exc:  # noqa: BLE001 - reported via the status API, not re-raised
         done = _fail(job_id, exc)

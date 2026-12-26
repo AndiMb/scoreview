@@ -31,10 +31,10 @@ laufen kann.
 
 **Zum D.C.-Teil:** Die Markierung ist als reiner MusicXML-Hinweis
 (`<sound dacapo="yes"/>`) codiert. MuseScore übernimmt das beim Import **nicht**
-als Sprunganweisung, sondern nur als Text – ein echter Sprungtest bräuchte eine
-in der MuseScore-GUI angelegte Jump/Marker-Struktur. Deshalb bleibt der
-D.C.-Fall ungeprüft, siehe
-[M7](../../docs/architecture.md#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht).
+als Sprunganweisung, sondern nur als Text; diese Partitur läuft deshalb
+geradeaus durch. Echte Sprünge (`<Jump>`/`<Marker>` im MSCX) sind an eigenen
+Partituren gemessen, siehe
+[M7](../../docs/architecture.md#m7-wiederholungen-und-sprünge-rollen-sich-aus).
 
 ## `keys-marks-test.mscz`
 

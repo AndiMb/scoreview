@@ -129,16 +129,18 @@ def _timeout_as_seconds(value: str):
     """MSCORE_TIMEOUT_SECONDS geht unveraendert an `timeout`, das auch
     Suffixe wie "10m" versteht. Fuer den Reaper wird die Zahl gebraucht;
     was sich nicht deuten laesst, ergibt None - dann raeumt der Reaper
-    laufende Auftraege lieber gar nicht, als sie zu frueh zu verwerfen."""
+    laufende Auftraege lieber gar nicht, als sie zu frueh zu verwerfen.
+    Ebenso bei 0: Fuer `timeout` heisst das "ohne Grenze", nicht "sofort"."""
     factors = {"s": 1, "m": 60, "h": 3600, "d": 86400}
     text = value.strip().lower()
     factor = factors.get(text[-1:], None)
     if factor is not None:
         text = text[:-1]
     try:
-        return float(text) * (factor or 1)
+        seconds = float(text) * (factor or 1)
     except ValueError:
         return None
+    return seconds if seconds > 0 else None
 
 
 TIMEOUT_SECONDS_NUMERIC = _timeout_as_seconds(TIMEOUT_SECONDS)

@@ -32,6 +32,13 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request makes the run of the older one pointless.
+# Everything else (master, release, schedule) has its own group and is never
+# cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   frontend:
     name: Frontend (Build, Tests, Linter, l10n)

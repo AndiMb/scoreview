@@ -34,10 +34,6 @@ _KILLED_BY_SIGKILL = -9
 # (Service\ConverterRuntime, where the same flag is set).
 _NODE_WASM_FLAG = "--liftoff-only"
 
-# Artifacts of one run, in the shape the job registry hands out.
-BASE_FILES = ("score.mid", "timing.json", "measures.json", "meta.json")
-VARIANT_FILES = ("timing.json", "measures.json", "meta.json")
-
 
 def _command(read: list[Path], write: list[Path], args: list[str], time_limit: bool = True) -> list[str]:
     """The Node call, locked in with the permission model (Node 22.13+): the
@@ -127,8 +123,8 @@ def last_line(text: str) -> str:
 
 
 def convert(input_path: Path, out_dir: Path) -> list[Path]:
-    """Base conversion into `out_dir`: page-1.svg ... page-N.svg plus
-    BASE_FILES. Returns the pages in order."""
+    """Base conversion into `out_dir`: page-1.svg ... page-N.svg, score.mid,
+    timing.json, measures.json, meta.json. Returns the pages in order."""
     out_dir.mkdir(parents=True, exist_ok=True)
     spare = _take_spare()
     if spare is not None:
@@ -139,8 +135,8 @@ def convert(input_path: Path, out_dir: Path) -> list[Path]:
 
 
 def convert_variant(input_path: Path, key: str, base_dir: Path, out_dir: Path) -> list[Path]:
-    """A display variant (E19) into `out_dir`: pages plus VARIANT_FILES, no
-    MIDI. `base_dir` holds the base's timing.json and measures.json; the
+    """A display variant (E19) into `out_dir`: the same files
+    without score.mid. `base_dir` holds the base's timing.json and measures.json; the
     converter checks the variant against them and writes nothing if it
     breaks an invariant."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -278,7 +274,8 @@ _SPARES_STARTED = False
 
 def _spares_wanted() -> int:
     # Without a number of seconds the limit cannot be enforced on a spare
-    # (`timeout` understands more than _timeout_as_seconds does) - then
+    # (`timeout` understands more than _timeout_as_seconds does, and 0
+    # switches the limit off) - then
     # every run starts cold, under `timeout` as before.
     if config.TIMEOUT_SECONDS_NUMERIC is None:
         return 0

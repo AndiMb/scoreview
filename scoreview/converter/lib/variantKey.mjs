@@ -21,7 +21,6 @@
  * variant either, for the same reason.
  */
 
-export const SOURCES = Object.freeze(['full', 'ex', 'part'])
 export const FORMATS = Object.freeze(['orig', 'phone', 'phonel'])
 export const PITCHES = Object.freeze(['w', 'c'])
 export const MAX_TRANSPOSE = 12

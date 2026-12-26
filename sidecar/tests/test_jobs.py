@@ -268,6 +268,7 @@ def test_verworfen_waehrend_des_laufs_raeumt_selbst_auf(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize(("wert", "sekunden"), [
     ("600", 600), ("10m", 600), ("1.5h", 5400), ("30s", 30), ("quatsch", None),
+    ("0", None), ("0m", None),
 ])
 def test_deutet_den_timeout_wie_coreutils(wert, sekunden):
     assert config._timeout_as_seconds(wert) == sekunden

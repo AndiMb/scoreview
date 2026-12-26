@@ -78,7 +78,7 @@ Alle Variablen außer dem Secret sind optional.
 | `SCOREVIEW_MAX_UPLOAD_BYTES` | `209715200` | Upload-Limit (200 MB); größere Requests werden mit `413` abgelehnt, bevor MuseScore startet |
 | `SCOREVIEW_JOB_TTL_SECONDS` | `600` | Wie lange die Dateien eines fertigen Jobs abrufbar bleiben |
 | `SCOREVIEW_MAX_CONCURRENT` | `2` | Gleichzeitig laufende Konvertierungen (der Selbsttest zählt mit) |
-| `SCOREVIEW_ENGINE_SPARES` | wie `SCOREVIEW_MAX_CONCURRENT` | Wie viele Engine-Prozesse vorgestartet auf ihren Auftrag warten (je ~85 MB); `0` startet jeden Lauf kalt. Ohne Zahl in `MSCORE_TIMEOUT_SECONDS` (etwa `10m`) gibt es keine |
+| `SCOREVIEW_ENGINE_SPARES` | wie `SCOREVIEW_MAX_CONCURRENT` | Wie viele Engine-Prozesse vorgestartet auf ihren Auftrag warten (je ~85 MB); `0` startet jeden Lauf kalt. Ohne auswertbare Grenze in `MSCORE_TIMEOUT_SECONDS` (etwa `0`, also unbegrenzt) gibt es keine |
 | `SCOREVIEW_MAX_QUEUED` | `30` | Wie viele Aufträge höchstens auf einen Konvertierungsplatz warten; darüber antwortet `POST /convert` mit `503` |
 | `SCOREVIEW_PENDING_MAX_AGE_SECONDS` | `3600` | Ab welchem Alter ein noch wartender Auftrag verworfen wird |
 | `SCOREVIEW_JOBS_DIR` | `/tmp/scoreview-jobs` | Arbeitsverzeichnis für laufende Jobs |
@@ -303,8 +303,8 @@ Ein `elid` kann in `events` **mehrfach** auftreten (Wiederholung, Volta); das is
 der Normalfall, kein Sonderfall. Ein einzelnes `elid` in `elements` deckt alle
 Vorkommen ab, weil es exakt eine Notenkopf- oder Taktposition auf der Seite
 beschreibt – unabhängig davon, wie oft sie beim Abspielen durchlaufen wird.
-Hintergrund und die bekannte Lücke bei D.C./D.S./Coda:
-[M7](../docs/architecture.md#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht).
+Hintergrund, auch zu D.C./D.S./Coda:
+[M7](../docs/architecture.md#m7-wiederholungen-und-sprünge-rollen-sich-aus).
 
 ### `spos` und `mpos`
 

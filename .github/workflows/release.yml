@@ -115,7 +115,6 @@ jobs:
             echo "Die scoreview-engine fehlt im Konverter - Release abgebrochen." >&2
             exit 1
           fi
-          node convert.mjs --selftest 2>/dev/null
 
       # --no-dev ist hier wesentlich: autoload-dev haengt die OCP-Stubs aus
       # nextcloud/ocp ein (siehe composer.json). Die duerfen NIE mit
@@ -263,13 +262,15 @@ jobs:
           fi
           echo "Auslieferungsbaum vollstaendig."
 
-      # Der Selbsttest oben lief gegen den ENTWICKLUNGSBAUM - mit CJK-Fonts und
-      # allen Browser-Bundles. Ausgeliefert wird ein anderer. Deshalb hier
-      # nochmal, gegen genau das, was ins Paket geht: Ein Fehler in der
-      # Ausschlussliste faellt sonst erst auf einer fremden Instanz auf.
+      # Gegen genau das, was ins Paket geht, nicht gegen den
+      # Entwicklungsbaum: Ein Fehler in der Ausschlussliste faellt sonst erst
+      # auf einer fremden Instanz auf. The verdict is `ok` in the JSON - the
+      # self-test reports a broken promise there and still exits 0.
       - name: Gegenprobe - der Konverter laeuft im Auslieferungsbaum
         working-directory: dist/scoreview/converter
-        run: node convert.mjs --selftest 2>/dev/null
+        run: |
+          node convert.mjs --selftest 2>/dev/null > /tmp/selftest.json
+          jq -e '.ok == true' /tmp/selftest.json || { cat /tmp/selftest.json >&2; exit 1; }
 
       # Handed over as a tar inside the artifact, not as the bare directory:
       # upload-artifact zips and drops file modes, and the publish job packs
