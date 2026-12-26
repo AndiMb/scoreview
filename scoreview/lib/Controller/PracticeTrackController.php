@@ -32,6 +32,7 @@ use OCP\IRequest;
  * Synthese-Engine mitbringen.
  */
 class PracticeTrackController extends Controller {
+	use ReadsUpload;
 	use JsonErrors;
 
 	public function __construct(
@@ -81,12 +82,7 @@ class PracticeTrackController extends Controller {
 			return new JSONResponse(['error' => $this->l->t('Saving here is not possible from the mobile app.')], Http::STATUS_FORBIDDEN);
 		}
 
-		$maxBytes = $this->features->practiceTrackMaxBytes();
-		$declared = $this->request->getHeader('Content-Length');
-		if ($declared !== '' && (int)$declared > $maxBytes) {
-			return $this->tooLarge();
-		}
-		$mp3 = $this->body->readToStream($maxBytes);
+		$mp3 = $this->readUpload($this->features->practiceTrackMaxBytes());
 		if ($mp3 === null) {
 			return $this->tooLarge();
 		}

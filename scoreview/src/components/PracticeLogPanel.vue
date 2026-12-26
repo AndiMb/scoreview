@@ -82,7 +82,7 @@
 import { getCanonicalLocale } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { minutesOf } from '../lib/practiceLog.js'
 
 export default {
@@ -173,9 +173,7 @@ export default {
 			this.$emit('setGoal', Number.isFinite(minutes) ? Math.max(0, Math.round(minutes)) : 0)
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

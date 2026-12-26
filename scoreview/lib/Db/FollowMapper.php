@@ -20,6 +20,8 @@ use OCP\IDBConnection;
  * @extends QBMapper<FollowSession>
  */
 class FollowMapper extends QBMapper {
+	use FileRows;
+
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'scoreview_follow', FollowSession::class);
 	}
@@ -144,16 +146,6 @@ class FollowMapper extends QBMapper {
 	}
 
 	/**
-	 * @return int Zahl der geloeschten Zeilen
-	 */
-	public function deleteByFileId(int $fileId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		return $qb->executeStatement();
-	}
-
-	/**
 	 * Die Sitzungen, die eine geloeschte Person leitete. Ohne Leitung gibt es
 	 * nichts mehr zu folgen - das ist dasselbe wie ein Sitzungsende.
 	 *
@@ -178,18 +170,6 @@ class FollowMapper extends QBMapper {
 		$qb->delete($this->getTableName())
 			->where($qb->expr()->lt('heartbeat_at', $qb->createNamedParameter($cutoff, IQueryBuilder::PARAM_DATETIME_MUTABLE)));
 		return $qb->executeStatement();
-	}
-
-	/**
-	 * @return int[]
-	 */
-	public function findAllFileIds(): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('file_id')->from($this->getTableName());
-		$result = $qb->executeQuery();
-		$ids = array_map(static fn (array $row) => (int)$row['file_id'], $result->fetchAll());
-		$result->closeCursor();
-		return $ids;
 	}
 
 	private function parameter(IQueryBuilder $qb, Entity $entity, string $property): mixed {

@@ -29,7 +29,7 @@
 <script>
 import MusicNote from 'vue-material-design-icons/MusicNote.vue'
 import MusicNoteWhole from 'vue-material-design-icons/MusicNoteWhole.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 /**
  * Der Knopf fuer den Anfangston: klingt, solange er gedrueckt ist.
@@ -81,9 +81,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		onPointerDown(event) {
 			if (event.button !== undefined && event.button !== 0) {

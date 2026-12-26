@@ -1,17 +1,12 @@
-import { DefaultType, registerFileAction } from '@nextcloud/files'
+import { DefaultType } from '@nextcloud/files'
 import { generateUrl } from '@nextcloud/router'
 import { createApp, h, nextTick, shallowReactive } from 'vue'
-import { translate } from './l10n.js'
+import { t } from './l10n.js'
 import { isSetlistFile } from './lib/scoreFile.js'
 import { firstPlayableIndex } from './lib/setlistNav.js'
-import { registerScoreFileAction, registerScoreHandler } from './scoreHandler.js'
+import { registerForBothApis, registerScoreFileAction, registerScoreHandler } from './scoreHandler.js'
 
 import './publicPath.js'
-
-// Einzelargument-Wrapper um translate(), wie in jeder Komponente - das
-// Extraktionswerkzeug sucht nach genau diesem Aufrufmuster
-// (siehe tools/l10n.mjs).
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /**
  * The viewer, loaded on first use (viewerUi.js). One promise for the page:
@@ -199,13 +194,13 @@ function closeModal() {
 	modalEl = null
 }
 
+let modalToken = 0
+
 /**
  * @param {?(number|string)} fileid die Partitur; null nur mit einer Setliste ohne spielbares Stueck
  * @param {string} name Ueberschrift
  * @param {{setlistId?: number, setlistData?: object}} [setlist] Weg 1
  */
-let modalToken = 0
-
 async function openModal(fileid, name, setlist = {}) {
 	// Ein zweites Modal ueber dem ersten waere ein Zustand ohne Ausweg.
 	closeModal()
@@ -304,15 +299,4 @@ async function setlistAusfuehren(node) {
 	return null
 }
 
-registerFileAction({
-	...SETLIST_AKTION,
-	enabled: ({ nodes }) => nodes.length === 1 && isSetlistFile(nodes[0]),
-	exec: ({ nodes }) => setlistAusfuehren(nodes[0]),
-})
-
-// Dieselbe doppelte Eintragung wie in scoreHandler.js, aus demselben Grund.
-window._nc_fileactions.push({
-	...SETLIST_AKTION,
-	enabled: (nodes) => nodes.length === 1 && isSetlistFile(nodes[0]),
-	exec: (node) => setlistAusfuehren(node),
-})
+registerForBothApis(SETLIST_AKTION, isSetlistFile, setlistAusfuehren)

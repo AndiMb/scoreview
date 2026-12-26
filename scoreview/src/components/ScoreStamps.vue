@@ -45,10 +45,8 @@
 
 <script>
 import StampSymbol from './StampSymbol.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { layoutStamps } from '../lib/stampLayout.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /**
  * Die Stempel einer Seite als Zeichnungen im Notenbild. Die Lage

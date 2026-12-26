@@ -59,7 +59,7 @@ import AccountVoice from 'vue-material-design-icons/AccountVoice.vue'
 import Headphones from 'vue-material-design-icons/Headphones.vue'
 import VolumeOff from 'vue-material-design-icons/VolumeOff.vue'
 import { useFullscreenContainer } from '../composables/useFullscreenContainer.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { groupPrograms, resolveMixerGroups } from '../lib/mixerLayout.js'
 
 /**
@@ -116,9 +116,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * A row's name. Chord symbols carry their part's name only when

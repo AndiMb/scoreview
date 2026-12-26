@@ -58,7 +58,7 @@
 import { getLanguage } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { keyTonicName, transposeKey } from '../lib/noteNames.js'
 import { noteNameSystem } from '../lib/noteNameSystem.js'
 
@@ -129,9 +129,7 @@ export default {
 			this.$emit('update:semitones', Math.max(-12, Math.min(12, this.semitones + delta)))
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

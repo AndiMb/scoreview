@@ -1,18 +1,17 @@
 // Part of the microphone score follower (automatic page turning, behind the
 // switch `feature_score_follower`): the viewer runs it inside
 // lib/steadyFollower.js in workers/followerWorker.js, limited to a range
-// around the place; lib/scoreFollower.js searches the whole piece.
+// around the place.
 //
-// Finding the place again anywhere in the piece - after a jump in
-// rehearsal ("again from bar 40"), at a cold start, when the follower is
-// lost. Pure, no DOM, no AudioContext.
+// Finding the place again when the path has fallen out of its band. Pure,
+// no DOM, no AudioContext.
 //
 // The query is the last few seconds of live chroma as CENS (lib/chroma.js):
 // smoothed over about a second, it no longer cares where exactly the notes
 // fell, only which harmonies followed each other. It is compared against
-// every position of every ensemble, at three tempi, and the best match wins
-// - but only by a margin over the best match elsewhere, because a piece
-// that repeats itself must not be resolved by guessing (F10).
+// every position of every ensemble, at three tempi, and the best match wins.
+// Whether it is good enough to move there is for the caller to decide: a
+// piece that repeats itself must not be resolved by guessing (F10).
 //
 // Measured cost per search: positions × ensembles × tempi × query frames ×
 // 12 - for 5 minutes at 5 Hz, 8 ensembles, 3 tempi, 20 query frames about
@@ -63,39 +62,23 @@ export function buildQuery(frames, frameMs, censMs, { minShare = 0.5 } = {}) {
 /**
  * @typedef {object} SearchCandidate
  * @property {number} endMs score time at the end of the query (= now)
- * @property {number} score mean similarity over the query (0..1, plus prior)
- * @property {number} raw the same without prior
+ * @property {number} raw mean similarity over the query (0..1)
  * @property {string} ensemble which ensemble fits
  * @property {number} rate tempo ratio of the match
- * @property {number} rotation semitones the live sound sits above the score
  */
 
 /**
- * Search the whole reference.
+ * Search the reference.
  *
  * @param {import('./followRef.js').FollowReference} reference
  * @param {Float32Array[]} query CENS frames, oldest first
  * @param {object} [options]
  * @param {number[]} [options.rates]
- * @param {number[]} [options.rotations] semitone rotations to try (R8: ±1 at a cold start)
- * @param {number} [options.priorWeight] weight of the entry prior at the start of the query
- * @param {number} [options.neighbourMs] distance that counts as "elsewhere"
- * @param {?Float32Array} [options.bonus] per end position, added to the score (0..1, times bonusWeight)
- * @param {number} [options.bonusWeight]
  * @param {?number[]} [options.range] [fromMs, toMs]: look only at places that end in it -
  *   lib/steadyFollower.js corrects its place nearby and never across the piece
- * @return {?{best: SearchCandidate, second: ?SearchCandidate, margin: number, scoreAt: (endMs: number) => number}}
+ * @return {?{best: SearchCandidate, scoreAt: (endMs: number) => number}}
  */
-export function searchReference(reference, query, options = {}) {
-	const {
-		rates = SEARCH_RATES,
-		rotations = [0],
-		priorWeight = 0,
-		neighbourMs = 1500,
-		bonus = null,
-		bonusWeight = 0,
-		range = null,
-	} = options
+export function searchReference(reference, query, { rates = SEARCH_RATES, range = null } = {}) {
 	if (!query || query.length < 3) {
 		return null
 	}
@@ -104,63 +87,39 @@ export function searchReference(reference, query, options = {}) {
 	const q = query.length
 	const first = range ? Math.max(0, Math.ceil(range[0] / censMs)) : 0
 	const lastEnd = range ? Math.min(positions - 1, Math.floor(range[1] / censMs)) : positions - 1
-	// Best score per end position, over ensembles, tempi and rotations.
-	const bestAt = new Float32Array(positions).fill(-Infinity)
+	// Best match per end position, over ensembles and tempi.
 	const rawAt = new Float32Array(positions).fill(-Infinity)
 	const meta = new Array(positions)
-	for (const rotation of rotations) {
-		const rotated = rotation === 0 ? query : query.map((frame) => rotateChroma(frame, -rotation))
-		for (let e = 0; e < reference.cens.length; e++) {
-			const cens = reference.cens[e]
-			for (const rate of rates) {
-				const span = Math.round((q - 1) * rate)
-				for (let end = Math.max(span, first); end <= lastEnd; end++) {
-					let sum = 0
-					for (let k = 0; k < q; k++) {
-						const ref = cens[end - Math.round(k * rate)]
-						sum += similarity(rotated[q - 1 - k], ref)
-					}
-					const raw = sum / q
-					const score = raw + priorWeight * reference.entryPrior[end - span]
-						+ (bonus ? bonusWeight * bonus[end] : 0)
-					if (score > bestAt[end]) {
-						bestAt[end] = score
-						rawAt[end] = raw
-						meta[end] = { ensemble: reference.ensembles[e].id, rate, rotation }
-					}
+	for (let e = 0; e < reference.cens.length; e++) {
+		const cens = reference.cens[e]
+		for (const rate of rates) {
+			const span = Math.round((q - 1) * rate)
+			for (let end = Math.max(span, first); end <= lastEnd; end++) {
+				let sum = 0
+				for (let k = 0; k < q; k++) {
+					sum += similarity(query[q - 1 - k], cens[end - Math.round(k * rate)])
+				}
+				const raw = sum / q
+				if (raw > rawAt[end]) {
+					rawAt[end] = raw
+					meta[end] = { ensemble: reference.ensembles[e].id, rate }
 				}
 			}
 		}
 	}
-	let best = -1
-	for (let i = 0; i < positions; i++) {
-		if (best < 0 || bestAt[i] > bestAt[best]) {
+	let best = 0
+	for (let i = 1; i < positions; i++) {
+		if (rawAt[i] > rawAt[best]) {
 			best = i
 		}
 	}
-	if (best < 0 || !Number.isFinite(bestAt[best])) {
+	if (!Number.isFinite(rawAt[best])) {
 		return null
 	}
-	const neighbour = Math.round(neighbourMs / censMs)
-	// The same bar in another verse or pass is not "elsewhere": it is the
-	// same place on the page, and both candidates turn to the same notes.
-	// Only music that is printed twice stays a tie (F10).
-	const printed = reference.printedFrame
-	const samePlace = (i) => Math.abs(i - best) <= neighbour
-		|| (printed && Math.abs(printed[i] - printed[best]) <= neighbour)
-	let second = -1
-	for (let i = 0; i < positions; i++) {
-		if (!samePlace(i) && (second < 0 || bestAt[i] > bestAt[second])) {
-			second = i
-		}
-	}
-	// CENS frame i is centred on reference frame i·step, whose middle is
-	// half a reference frame later.
-	const candidate = (i) => ({ endMs: i * censMs + reference.frameMs / 2, score: bestAt[i], raw: rawAt[i], ...meta[i] })
 	return {
-		best: candidate(best),
-		second: second >= 0 && Number.isFinite(bestAt[second]) ? candidate(second) : null,
-		margin: second >= 0 && Number.isFinite(bestAt[second]) ? bestAt[best] - bestAt[second] : bestAt[best],
+		// CENS frame i is centred on reference frame i·step, whose middle is
+		// half a reference frame later.
+		best: { endMs: best * censMs + reference.frameMs / 2, raw: rawAt[best], ...meta[best] },
 		// The score near a given place - for comparing the local follower's
 		// place against the search result.
 		scoreAt: (endMs) => {

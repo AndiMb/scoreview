@@ -15,7 +15,7 @@
 //   microphone, prefs, zoom, myPart, annotations, leaderRoles, follow, session,
 //   scoreFacts, conversion, bar, practiceExport, offlineStore, waitMode,
 //   practiceLog, tuner, mix, recorder, intonation, singScore, bandZoom,
-//   paging
+//   paging, audioFile
 //                  - the composables of the same name (prefs =
 //                    useViewerPreferences, trainer = useSpeedTrainer,
 //                    bar = useBarLayout, leaderRoles = useLeaders - not
@@ -41,3 +41,17 @@
 // viewer to inject from.
 
 export const VIEWER_CONTEXT = Symbol('scoreview.viewerContext')
+
+/**
+ * The named parts of the context as computed properties, so that a template
+ * reads `playback.isPlaying` instead of `ctx.playback.isPlaying`. For a
+ * component that injects the context as `ctx`.
+ *
+ * @param {string[]} keys
+ * @return {Record<string, () => object>}
+ */
+export function contextComputed(keys) {
+	return Object.fromEntries(keys.map((key) => [key, function() {
+		return this.ctx[key]
+	}]))
+}

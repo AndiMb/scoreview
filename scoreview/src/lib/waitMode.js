@@ -10,6 +10,7 @@
 // lower has found the note.
 
 import { centsOff, foldOctave } from './intonation.js'
+import { upperBound } from './numeric.js'
 import { CLARITY_THRESHOLD } from './pitchDetect.js'
 
 /** Real ms before the onset at which playback stops. */
@@ -63,17 +64,7 @@ export function waitableChords(notes, myChannels, tempoFactor = 1) {
  * @return {?{onMs:number, pitches:Array<number>}}
  */
 export function nextWait(chords, scoreMs, leadScoreMs, doneOnMs = null) {
-	let lo = 0
-	let hi = chords.length
-	while (lo < hi) {
-		const mid = (lo + hi) >> 1
-		if (chords[mid].onMs - leadScoreMs <= scoreMs) {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	for (let i = lo; i < chords.length; i++) {
+	for (let i = upperBound(chords, scoreMs, (c) => c.onMs - leadScoreMs); i < chords.length; i++) {
 		if (doneOnMs === null || chords[i].onMs > doneOnMs + CHORD_MS) {
 			return chords[i]
 		}

@@ -377,6 +377,11 @@ export async function createPlayer(midiArrayBuffer, soundFont, workletUrl) {
 		// einen Klick ausgelöst (ScoreViewer.vue), erfüllt diese Bedingung
 		// also garantiert.
 		await idle.wake()
+		// Closed while the context woke: the rig is parked or already plays
+		// the next score.
+		if (destroyed) {
+			return
+		}
 		// Before the sequencer, whoever pressed play: it strikes the paused
 		// notes again, and a release after that would cut exactly those.
 		releaseChord()
@@ -385,6 +390,9 @@ export async function createPlayer(midiArrayBuffer, soundFont, workletUrl) {
 	}
 
 	function pause() {
+		if (destroyed) {
+			return
+		}
 		sequencer.pause()
 		idle.settle()
 		announceWake()
@@ -602,6 +610,10 @@ export async function createPlayer(midiArrayBuffer, soundFont, workletUrl) {
 		// (Autoplay-Policy) - der Druck auf den Knopf ist die Nutzergeste,
 		// die ihn wecken darf.
 		await idle.wake()
+		// As in play(): the rig may belong to the next score by now.
+		if (destroyed) {
+			return false
+		}
 		// Der Programmwechsel jedes Mal: Ein Suchlauf setzt den Kanal zurueck
 		// (siehe setController), und ein spaeter geladenes Stueck koennte ihn
 		// benutzen.

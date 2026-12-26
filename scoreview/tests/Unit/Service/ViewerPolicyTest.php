@@ -29,10 +29,16 @@ class ViewerPolicyTest extends TestCase {
 		$this->assertStringContainsString("'wasm-unsafe-eval'", $csp->buildPolicy());
 	}
 
+	public function testARecordingMayPlayFromABlob(): void {
+		$csp = new EmptyContentSecurityPolicy();
+		$this->policy('')->apply($csp, false);
+		$this->assertStringContainsString('media-src blob:', $csp->buildPolicy());
+	}
+
 	public function testAddsBlobWorkersOnlyWhenAsked(): void {
 		$without = new EmptyContentSecurityPolicy();
 		$this->policy('')->apply($without, false);
-		$this->assertStringNotContainsString('blob:', $without->buildPolicy());
+		$this->assertDoesNotMatchRegularExpression('/(script|connect)-src [^;]*blob:/', $without->buildPolicy());
 		$this->assertStringNotContainsString('worker-src', $without->buildPolicy());
 
 		$with = new EmptyContentSecurityPolicy();

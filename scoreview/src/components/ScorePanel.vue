@@ -31,7 +31,7 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import Close from 'vue-material-design-icons/Close.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 let panelCount = 0
 
@@ -134,9 +134,7 @@ export default {
 			this.$emit('close')
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

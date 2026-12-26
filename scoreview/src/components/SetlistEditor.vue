@@ -149,7 +149,7 @@ import Delete from 'vue-material-design-icons/Delete.vue'
 import DragVertical from 'vue-material-design-icons/DragVertical.vue'
 import FolderOpen from 'vue-material-design-icons/FolderOpen.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { serverError } from '../lib/serverError.js'
 import { addScore, moveRow, payloadFor, removeRow, rowsFromSetlist } from '../lib/setlistEdit.js'
 
@@ -219,9 +219,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		async loadCandidates() {
 			if (this.scoreFileId === null || this.noAdding) {

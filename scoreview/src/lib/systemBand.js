@@ -7,6 +7,8 @@
 // Die Systemgrenzen kommen aus staffBands.js (Notenlinien), sie gelten also
 // fuer beide Konvertierungswege.
 
+import { findStepIndex } from './timingSync.js'
+
 /**
  * @typedef {{top:number,bottom:number,left:number,right:number,staves:Array<{top:number,bottom:number}>}} System
  * @typedef {{page:number, index:number, x:number, y:number, w:number, h:number, space:number}} Crop
@@ -99,22 +101,22 @@ function staffSpace(s) {
  * @param {Crop[]} crops
  * @param {number} page
  * @param {number} y Mitte des Cursors in SVG-Einheiten
- * @return {number} Index in crops, -1 ohne Ausschnitt auf dieser Seite
+ * @return {number} the position in `crops` - which is not `crop.index` when the band shows only the looped systems; -1 ohne Ausschnitt auf dieser Seite
  */
 export function cropIndexAt(crops, page, y) {
 	let best = -1
 	let bestDistance = Infinity
-	for (const c of crops) {
+	for (const [i, c] of crops.entries()) {
 		if (c.page !== page) {
 			continue
 		}
 		if (y >= c.y && y <= c.y + c.h) {
-			return c.index
+			return i
 		}
 		const d = Math.min(Math.abs(y - c.y), Math.abs(y - (c.y + c.h)))
 		if (d < bestDistance) {
 			bestDistance = d
-			best = c.index
+			best = i
 		}
 	}
 	return best
@@ -159,19 +161,7 @@ export function bandWindow(frames, scrollLeft, viewWidth, ahead = 1) {
  * @return {number} index, 0 before the first edge or without frames
  */
 export function frameAt(lefts, position) {
-	let lo = 0
-	let hi = lefts.length - 1
-	let found = 0
-	while (lo <= hi) {
-		const mid = (lo + hi) >> 1
-		if (lefts[mid] <= position + 1) {
-			found = mid
-			lo = mid + 1
-		} else {
-			hi = mid - 1
-		}
-	}
-	return found
+	return findStepIndex(lefts, position + 1)
 }
 
 /**

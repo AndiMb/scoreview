@@ -72,20 +72,3 @@ export function fitSpreadWidthZoom(widthPx) {
 export function fitSpreadPageZoom(viewBox, widthPx, heightPx) {
 	return computeFitPageZoom(viewBox, slotWidthPx(widthPx), heightPx)
 }
-
-/**
- * The row a page sits in, as page indices (0-based). With `left`, pages
- * pair up 1-2, 3-4; with `right`, page 1 stands alone on the right like the
- * first page of a bound booklet, then 2-3, 4-5.
- *
- * @param {number} pageIndex 0-based
- * @param {'left'|'right'} mode
- * @param {number} pageCount
- * @return {{left: ?number, right: ?number}}
- */
-export function pairOf(pageIndex, mode, pageCount) {
-	const shift = mode === 'right' ? 1 : 0
-	const leftIndex = Math.floor((pageIndex + shift) / 2) * 2 - shift
-	const valid = (i) => (i >= 0 && i < pageCount ? i : null)
-	return { left: valid(leftIndex), right: valid(leftIndex + 1) }
-}

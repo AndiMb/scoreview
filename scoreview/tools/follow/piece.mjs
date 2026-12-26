@@ -43,7 +43,7 @@ const NEXT = {
  * @param {object} [options]
  * @param {number} [options.seed]
  * @param {number} [options.bpm]
- * @return {{notes: object[], parts: object[], metaParts: object[], measureStartsMs: number[], markersMs: number[], slices: object[], durationMs: number, barMs: number}}
+ * @return {{notes: object[], parts: object[], metaParts: object[], measureStartsMs: number[], slices: object[], durationMs: number, barMs: number}}
  */
 export function generatePiece({ seed = 7, bpm = 96 } = {}) {
 	const random = mulberry32(seed)
@@ -126,7 +126,6 @@ export function generatePiece({ seed = 7, bpm = 96 } = {}) {
 		parts,
 		metaParts,
 		measureStartsMs,
-		markersMs: [2, 10, 16, 24].map((b) => b * barMs),
 		slices,
 		durationMs: bars * barMs,
 		barMs,

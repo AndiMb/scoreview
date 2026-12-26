@@ -13,6 +13,8 @@ use OCP\IDBConnection;
  * leader is revoked or their account goes, like a part annotation does.
  */
 class PracticeGoalMapper {
+	use FileRows;
+
 	private const TABLE = 'scoreview_practice_goals';
 
 	public function __construct(
@@ -20,12 +22,16 @@ class PracticeGoalMapper {
 	) {
 	}
 
+	public function getTableName(): string {
+		return self::TABLE;
+	}
+
 	/**
-	 * @return ?array{minutesPerWeek: int, userId: string, updatedAt: string}
+	 * @return ?array{minutesPerWeek: int, userId: string}
 	 */
 	public function find(int $fileId): ?array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('minutes_per_week', 'user_id', 'updated_at')
+		$qb->select('minutes_per_week', 'user_id')
 			->from(self::TABLE)
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
 		$result = $qb->executeQuery();
@@ -37,7 +43,6 @@ class PracticeGoalMapper {
 		return [
 			'minutesPerWeek' => (int)$row['minutes_per_week'],
 			'userId' => (string)$row['user_id'],
-			'updatedAt' => (string)$row['updated_at'],
 		];
 	}
 
@@ -64,24 +69,5 @@ class PracticeGoalMapper {
 			$this->db->rollBack();
 			throw $e;
 		}
-	}
-
-	/**
-	 * @return int[]
-	 */
-	public function findAllFileIds(): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->selectDistinct('file_id')->from(self::TABLE);
-		$result = $qb->executeQuery();
-		$ids = array_map(static fn (array $row) => (int)$row['file_id'], $result->fetchAll());
-		$result->closeCursor();
-		return $ids;
-	}
-
-	public function deleteByFileId(int $fileId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete(self::TABLE)
-			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		return $qb->executeStatement();
 	}
 }

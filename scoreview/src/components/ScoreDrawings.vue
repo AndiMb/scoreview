@@ -49,11 +49,9 @@
 
 <script>
 import { markRaw } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { layoutDrawings, pathOf, pathStep, PEN_SPACES } from '../lib/drawingLayout.js'
 import { DEFAULT_SPACE } from '../lib/stampLayout.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /**
  * The drawings of one page, and the pen while drawing. The geometry is in

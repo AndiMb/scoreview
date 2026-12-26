@@ -73,7 +73,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcPopover from '@nextcloud/vue/components/NcPopover'
 import ArrowLeft from 'vue-material-design-icons/ArrowLeft.vue'
 import { useFullscreenContainer } from '../composables/useFullscreenContainer.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 export default {
 	name: 'ToolGroup',
@@ -145,9 +145,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * Eine Unterseite oeffnen. Der Fokus geht auf ihre Ueberschrift,

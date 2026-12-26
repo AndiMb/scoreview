@@ -44,7 +44,7 @@ use OCP\DB\Types;
  * @method \DateTime getUpdatedAt()
  * @method void setUpdatedAt(\DateTime $updatedAt)
  */
-class ScoreConversion extends Entity implements \JsonSerializable {
+class ScoreConversion extends Entity {
 	public const STATUS_PENDING = 'pending';
 	public const STATUS_PROCESSING = 'processing';
 	public const STATUS_READY = 'ready';
@@ -134,14 +134,5 @@ class ScoreConversion extends Entity implements \JsonSerializable {
 		$this->addType('measureCount', Types::INTEGER);
 		$this->addType('createdAt', Types::DATETIME);
 		$this->addType('updatedAt', Types::DATETIME);
-	}
-
-	public function jsonSerialize(): array {
-		return [
-			'status' => $this->status,
-			'error' => $this->errorMessage,
-			'errorCode' => $this->errorCode,
-			'backend' => $this->backend,
-		];
 	}
 }

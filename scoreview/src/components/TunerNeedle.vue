@@ -43,7 +43,7 @@
 </template>
 
 <script>
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { formatCents } from '../lib/intonation.js'
 
 export default {
@@ -83,9 +83,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

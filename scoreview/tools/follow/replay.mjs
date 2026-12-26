@@ -7,8 +7,6 @@
 import { analyserSpectrum, chroma36, createTuningState, fftSizeFor, fold12, similarity, spectrumLevelDb } from '../../src/lib/chroma.js'
 import { followMetrics, steadyMetrics } from '../../src/lib/followMetrics.js'
 import { buildFollowReference } from '../../src/lib/followRef.js'
-import { decideTurn, rowAt } from '../../src/lib/followTurn.js'
-import { createScoreFollower } from '../../src/lib/scoreFollower.js'
 import { createSteadyFollower } from '../../src/lib/steadyFollower.js'
 import { createVoicePitch } from '../../src/lib/voicePitch.js'
 import { generatePiece } from './piece.mjs'
@@ -140,22 +138,6 @@ function windowScore(live, liveEnd, span, reference, refEnd) {
 }
 
 /**
- * Run a follower over feature frames and collect what the metrics need.
- *
- * @param {Array<{atMs:number, c36:?Float32Array, levelDb:number}>} frames
- * @param {{step: (frame: object) => {shownMs:?number, confirmedMs?:?number, jumped?:boolean, slice?:?number}}} follower
- * @param {Array<{atMs:number, scoreMs:?number}>} truth
- * @return {import('../../src/lib/followMetrics.js').ReplayFrame[]}
- */
-export function runFollower(frames, follower, truth) {
-	return frames.map((frame) => ({
-		atMs: frame.atMs,
-		truthMs: truthAt(truth, frame.atMs),
-		...follower.step(frame),
-	}))
-}
-
-/**
  * The named synthetic cases on the generated piece (tools/follow/piece.mjs).
  *
  * @param {ReturnType<typeof generatePiece>} piece
@@ -238,34 +220,17 @@ export function syntheticCase(name, { seed = 7, sampleRate = 22050 } = {}) {
 	const performance = renderPerformance(piece.notes, spec.script, { ...spec.options, sampleRate, seed })
 	const reference = buildFollowReference(piece.notes, piece.parts, {
 		durationMs: piece.durationMs,
-		markersMs: piece.markersMs,
-		measureStartsMs: piece.measureStartsMs,
-		systemStartsMs: piece.slices.map((s) => s.fromMs),
 	})
 	return { name, piece, performance, reference }
 }
 
 /**
- * Metrics of a follower run on a synthetic case.
+ * Run the follower over a synthetic case, on rows of four bars, two rows on
+ * screen.
  *
  * @param {object} kase from syntheticCase()
- * @param {import('../../src/lib/followMetrics.js').ReplayFrame[]} replay
- * @return {object}
- */
-export function caseMetrics(kase, replay) {
-	return followMetrics(replay, { measureStartsMs: kase.piece.measureStartsMs, slices: kase.piece.slices })
-}
-
-/**
- * Run the score follower over a synthetic case, with the turn policy of
- * lib/followTurn.js on rows of four bars, two rows on screen.
- *
- * @param {object} kase from syntheticCase()
- * @param {object} [options] options of lib/scoreFollower.js, plus:
- * @param {boolean} [options.anchored] start at an anchor where the performance
- *   begins (a bar entered by hand) instead of searching from cold
- * @param {number} [options.visibleRows]
- * @return {{replay: import('../../src/lib/followMetrics.js').ReplayFrame[], metrics: object}}
+ * @param {object} [options] see followFrames()
+ * @return {{replay: import('../../src/lib/followMetrics.js').ReplayFrame[], metrics: object, steady: object}}
  */
 export function followCase(kase, options = {}) {
 	const { samples, sampleRate, truth } = kase.performance
@@ -280,60 +245,30 @@ export function followCase(kase, options = {}) {
 }
 
 /**
- * Score time ranges on screen when row `first` is the first one shown: the
- * whole page where rows name one, else `visible` rows from `first`.
- *
- * @param {Array<{fromMs:number, toMs:number, page?:number}>} rows
- * @param {?number} first
- * @param {number} visible
- * @return {Array<{fromMs:number, toMs:number}>}
- */
-export function viewRanges(rows, first, visible) {
-	if (!rows?.length || first === null || first < 0) {
-		return []
-	}
-	const page = rows[first].page
-	return page === undefined ? rows.slice(first, first + visible) : rows.filter((r) => r.page === page)
-}
-
-/**
- * Run the score follower over feature frames - a synthetic case or a real
- * recording (tools/follow/recording.mjs) - with the turn policy on `rows`.
+ * Run the follower over feature frames - a synthetic case or a real
+ * recording (tools/follow/recording.mjs) - and turn `rows` as the viewer
+ * does. It starts at an anchor where the truth begins: the follower only
+ * ever takes its place from the singer's tap.
  *
  * @param {Array<{atMs:number, c36:?Float32Array, levelDb:number}>} frames
  * @param {import('../../src/lib/followRef.js').FollowReference} reference
  * @param {Array<{atMs:number, scoreMs:?number}>} truth
- * @param {object} options options of lib/scoreFollower.js, plus:
+ * @param {object} options options of lib/steadyFollower.js, plus:
  * @param {number[]} options.measureStartsMs
  * @param {Array<number|string>} [options.measureIds] printed bar per entry of measureStartsMs
- * @param {?string} [options.view] what the viewer shows at the start: 'start' (where the
- *   singing starts), 'first' (the first page) or null (nothing known)
- * @param {Array<{fromMs:number, toMs:number}>} options.rows sections the turn policy shows
- * @param {boolean} [options.anchored] start at an anchor where the truth begins
+ * @param {Array<{fromMs:number, toMs:number}>} options.rows sections the view shows
  * @param {boolean} [options.anchorRuns] anchor at the start of every sung run, as a singer tapping the bar would
  * @param {number} [options.anchorLeadMs] how long before the first sung note that tap comes
- *   (a bar entered by hand) instead of searching from cold
  * @param {number} [options.visibleRows]
- * @param {'classic'|'steady'} [options.follower] which follower runs
- * @param {'policy'|'display'} [options.turns] how the view moves: by the turn policy of
- *   lib/followTurn.js, or as the viewer does it - the view shows the row the displayed time is in
  * @param {(shownMs: ?number, state: object) => ?number} [options.display] what the view hangs on, from the
  *   follower's time - lib/turnAhead.js in the viewer; the replay still reports the follower's own time
  * @return {{replay: import('../../src/lib/followMetrics.js').ReplayFrame[], metrics: object, steady: object}}
  */
-export function followFrames(frames, reference, truth, { measureStartsMs, measureIds = null, rows, anchored = false, anchorRuns = false, anchorLeadMs = 0, visibleRows = 2, view = 'start', follower: kind = 'classic', turns = 'policy', display = null, ...options }) {
-	const follower = createFollower(kind, reference, options)
+export function followFrames(frames, reference, truth, { measureStartsMs, measureIds = null, rows, anchorRuns = false, anchorLeadMs = 0, visibleRows = 2, display = null, ...options }) {
+	const follower = createSteadyFollower(reference, options)
 	const start = truth.find((t) => t.scoreMs !== null) ?? { atMs: 0, scoreMs: 0 }
-	if (anchored) {
-		follower.anchor(start.scoreMs, start.atMs)
-	}
+	follower.anchor(start.scoreMs, start.atMs)
 	let first = rowAt(rows, start.scoreMs)
-	// The singer has the page open where the singing starts (view 'start'),
-	// or the first page ('first' - a worse case: the piece opened, the
-	// rehearsal begins somewhere else), or the follower is told nothing.
-	if (view) {
-		follower.setView(viewRanges(rows, view === 'first' ? 0 : first, visibleRows))
-	}
 	// A singer who taps the starting bar before every run (anchorRuns):
 	// anchorLeadMs before the first sung note, while the conductor still talks.
 	const runStarts = anchorRuns
@@ -348,9 +283,7 @@ export function followFrames(frames, reference, truth, { measureStartsMs, measur
 		}
 		const state = follower.step(frame, frame.atMs)
 		const shownMs = follower.shownMs(frame.atMs)
-		const next = turns === 'display'
-			? displayTurn({ first, visible: visibleRows, rows, shownMs: display ? display(shownMs, state) : shownMs })
-			: decideTurn({ first, visible: visibleRows, rows, state })
+		const next = displayTurn({ first, visible: visibleRows, rows, shownMs: display ? display(shownMs, state) : shownMs })
 		if (next !== null) {
 			first = next
 		}
@@ -370,8 +303,16 @@ export function followFrames(frames, reference, truth, { measureStartsMs, measur
 	return { replay, metrics: followMetrics(replay, { measureStartsMs, measureIds, slices: rows, visibleRows }), steady: steadyMetrics(replay) }
 }
 
-function createFollower(kind, reference, options) {
-	return kind === 'steady' ? createSteadyFollower(reference, options) : createScoreFollower(reference, options)
+/**
+ * Row containing a score time.
+ *
+ * @param {Array<{fromMs:number, toMs:number}>} rows
+ * @param {number} ms
+ * @return {number} index, clamped to the rows
+ */
+function rowAt(rows, ms) {
+	const i = rows.findIndex((row) => ms < row.toMs)
+	return i < 0 ? rows.length - 1 : i
 }
 
 /**

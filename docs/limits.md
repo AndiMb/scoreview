@@ -147,13 +147,14 @@ instead of the web server's, so there is nothing to read.
 
 ## Known gaps
 
-**D.C./D.S./coda jumps.** MuseScore's `--score-media` does not unroll them into
-additional timing events – checked with hand-written MusicXML as input, see
-[M7](architecture.md#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht) (German).
-Whether a jump/marker structure created in the MuseScore GUI is unrolled has
-not been checked. Effect when it fails: the cursor stops at a jump instead of
-jumping along; the rest of the score remains navigable as normal. Regular
-repeats and voltas were measured to work correctly.
+**D.C./D.S./coda written as plain text.** Repeats, voltas and the jumps from
+MuseScore's palette “Repeats & Jumps” play through, and the cursor goes along –
+measured with “D.C. al Fine” and “D.S. al Coda”, with the engine and with
+MuseScore itself, see
+[M7](architecture.md#m7-wiederholungen-und-sprünge-rollen-sich-aus) (German).
+A jump that only stands in the score as text is none: sound and cursor run
+straight on. That is also what a MusicXML import leaves of
+`<sound dacapo="yes"/>`; setting the jump from the palette once cures it.
 
 **Large scores.** Orchestral scores have not been measured. The server
 measurement series above comes from choral pieces of up to five pages; in the
@@ -457,8 +458,11 @@ For operation this means:
 - **Nextcloud's viewer keeps showing the original file name** in its header
   after a piece switch, if the setlist was opened from within a score. The
   setlist bar names the correct piece.
-- **There is no pedal or key for “Next piece”.** Pedals turn pages within a
-  piece; switching goes via the setlist bar.
+- **A pedal reaches the next piece only from the end of the current one.** The
+  first step past the last line offers it, the second takes it; a second step
+  within 0.6 seconds counts as the pedal bouncing. `Shift+PgDn` switches at
+  once, but few pedals can send it. After the switch the new piece does not
+  start to play by itself.
 - **On mobile only via a score.** For `*.setlist.md` the apps offer Text, not
   ScoreView; a setlist opens there via one of its scores. On mobile, the editor
   can only add pieces from the folder of the open score, and via a piece from
@@ -561,7 +565,7 @@ re-measured on real devices and with real input latency.
   ([M10](architecture.md#m10-die-engine-schreibt-segment-notenzeile-und-stimme-ins-svg) (German)).
 - **With repeats, the colouring shows the most recently evaluated pass.** The
   same note head stands for both passes
-  ([M7](architecture.md#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht)).
+  ([M7](architecture.md#m7-wiederholungen-und-sprünge-rollen-sich-aus)).
 - **The accompaniment takes the recording's tempo when playback of the
   recording starts** – a recording cannot be stretched. A later change of tempo
   while the recording is played back is not tracked.
@@ -669,6 +673,36 @@ re-measured on real devices and with real input latency.
 - **Shared means: everyone with access to the file can fetch it.** Which
   parts see it is decided in the browser, like notes for voices – someone
   without a chosen part sees it dimmed, with the name of the part.
+
+### Real recordings
+
+An audio file in the folder of a score can play instead of the synthesizer,
+with the cursor following it
+([E26](architecture.md#e26-echte-aufnahmen-folgen-den-noten-abgeglichen-im-browser) (German)).
+
+- **Accuracy**, measured on five complete choir recordings made with a phone,
+  against automatically set bar marks that nobody checked by ear: half of
+  the time within 0.12 to 0.23 s, and in four of the five more than 90 %
+  within 0.8 s. In the fifth, a strophic song, a quarter of the time was more
+  than 2 s off the marks; whether the marks or the comparison are wrong there
+  is open.
+- **Verses that sound alike cannot be told apart.** The comparison hears
+  which notes sound, not the words. If a recording leaves out a verse, the
+  cursor may stand in the wrong one, with the right music.
+- **Rehearsal recordings with stops and restarts do not work**: the
+  recording has to run through the piece once. It may leave bars out and
+  have talk or applause before and after.
+- **Another piece is not always noticed.** Two of four deliberately wrong
+  pairs were refused, the other two played with a warning.
+- **Mixer, transposing and the reference pitch do not act on a recording**,
+  and a recording a semitone or more off the score is recognised but not
+  corrected.
+- **The first time takes a while**: the comparison took about 5 s for a 4 min
+  recording on a desktop computer; on a phone it was not measured. The device
+  remembers the result.
+- **At most 200 MB and 30 minutes** per file, and only formats the browser
+  can play. Not offline, not for visitors of a public link, and in the mobile
+  apps only for the score the page was opened with.
 
 ### Mobile
 
@@ -785,8 +819,8 @@ browser, not yet on the phone.
 - **Above 20,000 syllables there is no lyrics view** – the engine then omits
   the list entirely instead of truncating it.
 - **The verse sung follows the unrolled repeats:** the n-th occurrence of a
-  passage sings verse n. Where a score distributes verses across jumps that are
-  not unrolled (D.C./D.S., see [Known gaps](#known-gaps)), the wrong verse
+  passage sings verse n. Where a score distributes verses across a jump that is
+  only written as text (see [Known gaps](#known-gaps)), the wrong verse
   lights up.
 - **Style cost of the notation:** each page SVG sits in a document of its
   own (a frame without a source), out of reach of Nextcloud's ~1,900 global
@@ -975,7 +1009,7 @@ after disconnecting from the network the page comes from the cache.
   device shows the saved state without a network.
 - **Offline, whatever needs a server is missing:** setting notes and stamps
   (saved ones appear as they were when saved), leading and “Follow me”,
-  recording and intonation, practice tracks, saving for offline use and
+  recording and intonation, real recordings, practice tracks, saving for offline use and
   editing setlists. Playback, mixer, loop, tempo, metronome, starting note,
   transposition, coach and the views work.
 
@@ -1061,7 +1095,7 @@ variants (parts, phone pages, concert pitch), note names, lyrics, beat counts,
 metronome, count-in, a loop, the starting note, the tuner and scored singing.
 
 **What they do not get**, because it lives in an account: notes and drawings,
-recordings, the practice log, leaders and "Follow me", saved loops, the best
+recordings, real recordings beside the score, the practice log, leaders and "Follow me", saved loops, the best
 results of scored singing, setlists, the offline page and "Convert again".
 Practice tracks (MP3), the PDF file and printing are **always** off for
 visitors, not only with "hide download": they write into the owner's files or
@@ -1183,10 +1217,6 @@ so its arrows are the way.
   There it is only the sound that is transposed; the notes and the note names
   stay as written. With the engine – locally, on the sidecar, in the browser –
   the notes can follow ([Display variants](#display-variants)).
-- **No pen/freehand layer.** Notes are text at a musical anchor. Free strokes
-  would be a second kind of data whose anchor would have to be a path instead
-  of a point – and which, unlike text, would not survive a re-rendering of the
-  score, because a stroke is tied to pixels and not to a measure.
 - **No parts when the sidecar converts with MuseScore itself.** There “Show
   only my part” visually dims the other parts, and the page keeps its layout,
   including the empty space where the other staves are. With the engine a part

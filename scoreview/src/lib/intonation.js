@@ -18,6 +18,7 @@
 // before, to the frames themselves (lib/referencePitch.js). Judging against
 // a choir that has sunk as a whole would be a later extension.
 
+import { lowerBound, median, upperBound } from './numeric.js'
 import { CLARITY_THRESHOLD } from './pitchDetect.js'
 
 /** a' the comparisons work in; the user's reference is lib/referencePitch.js. */
@@ -78,25 +79,8 @@ export function classify(cents, thresholds = DEFAULT_THRESHOLDS) {
 	return abs <= thresholds.yellow ? 'yellow' : 'red'
 }
 
-/**
- * Die Note der eigenen Stimme an einer Partiturstelle.
- *
- * Bei einem Divisi (zwei Noten zugleich in der eigenen Stimme) die, die dem
- * gesungenen Ton am naechsten liegt - wer die untere singt, soll nicht an
- * der oberen gemessen werden.
- *
- * @param {Array<{onMs:number, offMs:number, pitch:number, channel:number}>} notes
- * @param {?Iterable<number>} myChannels
- * @param {number} scoreMs
- * @param {?number} [hz] gesungene Frequenz, fuer die Wahl im Divisi
- * @return {?object} die Note, oder null in einer Pause
- */
-export function targetAt(notes, myChannels, scoreMs, hz = null) {
-	if (!notes || !myChannels) {
-		return null
-	}
-	return targetIn(ownNotes(notes, myChannels), scoreMs, hz)
-}
+const onsetOf = (note) => note.onMs
+const timeOf = (frame) => frame.scoreMs
 
 /**
  * The notes of my part, sorted by onset once - the live needle asks for the
@@ -127,8 +111,10 @@ export function ownNotes(notes, myChannels) {
 }
 
 /**
- * targetAt() on an ownNotes() index: the sounding notes are those with an
- * onset in (scoreMs - longest note, scoreMs], found by binary search.
+ * The note of my part sounding at a time, on an ownNotes() index: those with
+ * an onset in (scoreMs - longest note, scoreMs], found by binary search. In a
+ * divisi the one nearest to the sung pitch - who sings the lower note must
+ * not be measured against the upper one; without a pitch the highest.
  *
  * @param {?{sorted: Array<object>, order: Map<object, number>, longestMs: number}} index
  * @param {number} scoreMs
@@ -141,7 +127,7 @@ export function targetIn(index, scoreMs, hz = null) {
 	}
 	const { sorted, order, longestMs } = index
 	const klingend = []
-	for (let i = firstOnsetAfter(sorted, scoreMs - longestMs - 1); i < sorted.length && sorted[i].onMs <= scoreMs; i++) {
+	for (let i = upperBound(sorted, scoreMs - longestMs - 1, onsetOf); i < sorted.length && sorted[i].onMs <= scoreMs; i++) {
 		const n = sorted[i]
 		if (scoreMs < n.offMs) {
 			klingend.push(n)
@@ -157,25 +143,6 @@ export function targetIn(index, scoreMs, hz = null) {
 		return klingend.reduce((a, b) => (b.pitch > a.pitch ? b : a))
 	}
 	return klingend.reduce((a, b) => (Math.abs(foldOctave(centsOff(hz, b.pitch))) < Math.abs(foldOctave(centsOff(hz, a.pitch))) ? b : a))
-}
-
-/**
- * @param {Array<{onMs:number}>} sorted by onMs
- * @param {number} ms
- * @return {number} the first index with onMs > ms
- */
-function firstOnsetAfter(sorted, ms) {
-	let lo = 0
-	let hi = sorted.length
-	while (lo < hi) {
-		const mid = (lo + hi) >> 1
-		if (sorted[mid].onMs <= ms) {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	return lo
 }
 
 /**
@@ -255,7 +222,10 @@ export function evaluateRecording(frames, notes, myChannels, options = {}) {
 		if (!channels.has(note.channel) || note.offMs <= vonMs || note.onMs >= bisMs) {
 			continue
 		}
-		const bewertung = evaluateNote(frames, note, options)
+		// Only the note's own frames: searching the whole take for each note
+		// grew with its length times the number of notes.
+		const own = frames.slice(lowerBound(frames, note.onMs, timeOf), lowerBound(frames, note.offMs, timeOf))
+		const bewertung = evaluateNote(own, note, options)
 		if (bewertung) {
 			result.push({ note, ...bewertung })
 		}
@@ -330,12 +300,6 @@ export function formatCents(cents) {
 	return r > 0 ? `+${r}` : `−${-r}`
 }
 
-function median(values) {
-	const sorted = [...values].sort((a, b) => a - b)
-	const mid = Math.floor(sorted.length / 2)
-	return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-}
-
 /**
  * Von der bewerteten Note zum Notenkopf im Bild (M10): Segment aus
  * `timing.json` ueber den Einsatzzeitpunkt, Zeile aus der eigenen Stimme,
@@ -399,34 +363,15 @@ export function noteMarksIn(evaluations, index, events, staff, toleranceMs = 40)
  * @return {Array<object>}
  */
 function chordAt(sorted, onMs) {
-	let lo = 0
-	let hi = sorted.length
-	while (lo < hi) {
-		const mid = (lo + hi) >> 1
-		if (sorted[mid].onMs <= onMs - 5) {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
 	const akkord = []
-	for (let i = lo; i < sorted.length && sorted[i].onMs < onMs + 5; i++) {
+	for (let i = upperBound(sorted, onMs - 5, onsetOf); i < sorted.length && sorted[i].onMs < onMs + 5; i++) {
 		akkord.push(sorted[i])
 	}
 	return akkord
 }
 
 function nearestEvent(events, timeMs) {
-	let lo = 0
-	let hi = events.length - 1
-	while (lo < hi) {
-		const mid = (lo + hi) >> 1
-		if (events[mid].timeMs < timeMs) {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
+	const lo = Math.min(events.length - 1, lowerBound(events, timeMs, (e) => e.timeMs))
 	const a = events[lo]
 	const b = lo > 0 ? events[lo - 1] : null
 	return b && Math.abs(b.timeMs - timeMs) <= Math.abs(a.timeMs - timeMs) ? b : a

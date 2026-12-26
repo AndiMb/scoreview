@@ -115,9 +115,5 @@ export function usePerformanceMode({ onEnter = () => {}, following = () => false
 		onScopeDispose(cancelHold)
 	}
 
-	function reset() {
-		exit()
-	}
-
-	return { active, holding, can, enter, exit, lockDown, cancelHold, lockKeydown, lockKeyup, reset }
+	return { active, holding, can, lockDown, cancelHold, lockKeydown, lockKeyup }
 }

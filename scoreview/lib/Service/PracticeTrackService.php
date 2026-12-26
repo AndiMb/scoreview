@@ -52,20 +52,11 @@ class PracticeTrackService {
 	}
 
 	/**
-	 * Eine Partitur, kein Ordner und keine beliebige Datei (ScoreFiles).
-	 *
-	 * @psalm-assert-if-true \OCP\Files\File $node
-	 */
-	public static function isScore(?Node $node): bool {
-		return ScoreFiles::isScore($node);
-	}
-
-	/**
 	 * Ob die Person neben der Partitur anlegen darf - fuer den Statusendpunkt,
 	 * damit der Viewer „Tracks fuer alle Stimmen" nur anbietet, wo es geht.
 	 */
 	public static function canWriteNextTo(Node $score): bool {
-		if (!self::isScore($score)) {
+		if (!ScoreFiles::isScore($score)) {
 			return false;
 		}
 		try {

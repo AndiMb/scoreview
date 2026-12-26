@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { buildLyrics } from '../lib/lyricsLayout.js'
 import { syllableIndex, syllablesIn } from '../lib/singLane.js'
 import { readStored, writeStored } from '../lib/storage.js'
@@ -23,8 +23,6 @@ const VIEW_KEY = 'scoreview.singView'
  * @return {object}
  */
 export function useSingView({ pictureMeta, myStaves, timeline, loop, savedLoops, level }) {
-	const t = (text, vars) => translate('scoreview', text, vars)
-
 	/** 'band' under the score or 'stage' over it. */
 	const view = ref(readStored(VIEW_KEY) === 'stage' ? 'stage' : 'band')
 

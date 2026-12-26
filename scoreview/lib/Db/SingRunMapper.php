@@ -15,11 +15,18 @@ use OCP\IDBConnection;
  * A unit is `(from, to)`, both null for the whole piece.
  */
 class SingRunMapper {
+	use FileRows;
+	use UserRows;
+
 	private const TABLE = 'scoreview_sing_runs';
 
 	public function __construct(
 		private IDBConnection $db,
 	) {
+	}
+
+	public function getTableName(): string {
+		return self::TABLE;
 	}
 
 	/**
@@ -108,32 +115,6 @@ class SingRunMapper {
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->andWhere($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
 		return $qb->executeStatement();
-	}
-
-	public function deleteByFileId(int $fileId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete(self::TABLE)
-			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		return $qb->executeStatement();
-	}
-
-	public function deleteByUserId(string $userId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete(self::TABLE)
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
-		return $qb->executeStatement();
-	}
-
-	/**
-	 * @return int[]
-	 */
-	public function findAllFileIds(): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->selectDistinct('file_id')->from(self::TABLE);
-		$result = $qb->executeQuery();
-		$ids = array_map(static fn (array $row) => (int)$row['file_id'], $result->fetchAll());
-		$result->closeCursor();
-		return $ids;
 	}
 
 	private function whereUnit(IQueryBuilder $qb, string $userId, int $fileId, ?int $from, ?int $to, string $level): void {

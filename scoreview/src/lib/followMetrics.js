@@ -13,6 +13,8 @@
 // "Turn" means the shown section (page, row, band window) changes; the
 // replay passes in which section was shown at each frame.
 
+import { findStepIndex } from './timingSync.js'
+
 /**
  * @typedef {object} ReplayFrame
  * @property {number} atMs performance time
@@ -31,20 +33,7 @@
  * @return {number}
  */
 export function measureAt(measureStartsMs, ms) {
-	let lo = 0
-	let hi = measureStartsMs.length - 1
-	if (hi < 0 || ms < measureStartsMs[0]) {
-		return 0
-	}
-	while (lo < hi) {
-		const mid = (lo + hi + 1) >> 1
-		if (measureStartsMs[mid] <= ms) {
-			lo = mid
-		} else {
-			hi = mid - 1
-		}
-	}
-	return lo
+	return findStepIndex(measureStartsMs, ms)
 }
 
 /**

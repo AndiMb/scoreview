@@ -144,7 +144,7 @@ import { loopDimRects, loopMeasureRects, loopSystemKeys } from '../lib/loopFocus
 import { staffPartNames } from '../lib/lyricsLayout.js'
 import { nameOf } from '../lib/noteNames.js'
 import { findElementAtPoint, findNearestOccurrenceTimeMs } from '../lib/scoreLayout.js'
-import { VIEWER_CONTEXT } from './viewerContext.js'
+import { contextComputed, VIEWER_CONTEXT } from './viewerContext.js'
 
 // The live intonation marks of every page off the cursor: one empty list, so
 // that those pages see no changed prop while someone sings (B3).
@@ -207,9 +207,7 @@ export default {
 	},
 
 	computed: {
-		...Object.fromEntries(CONTEXT_KEYS.map((key) => [key, function() {
-			return this.ctx[key]
-		}])),
+		...contextComputed(CONTEXT_KEYS),
 
 		// Band and lyrics scroll along when the user wants it, and for an own
 		// jump or one of the leader even when not (useScoreSession.cursorForced).
@@ -481,15 +479,16 @@ export default {
 		 * position, one step on and back. The band steps by system (H8),
 		 * pages and lyrics scroll by a screen.
 		 *
-		 * @return {{reveal: () => void, next: () => void, previous: () => void}}
+		 * @return {{reveal: () => void, next: () => boolean, previous: () => boolean}}
+		 *   the steps say whether the view moved
 		 */
 		activeView() {
 			const pages = { next: () => this.paging.page(1), previous: () => this.paging.page(-1) }
 			switch (this.display.activeLayout) {
 				case 'band': return {
 					reveal: () => this.$refs.band?.reveal(),
-					next: () => this.$refs.band?.next(),
-					previous: () => this.$refs.band?.previous(),
+					next: () => this.$refs.band?.next() ?? true,
+					previous: () => this.$refs.band?.previous() ?? true,
 				}
 				case 'lyrics': return { ...pages, reveal: () => this.$refs.lyrics?.reveal() }
 				default: return { ...pages, reveal: () => this.autoScroller.update(this.session.cursorRect, true) }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ambiguityOf, buildFollowReference, followParts, isVocal, nearestOccurrenceMs, notesToChroma, planEnsembles } from './followRef.js'
+import { buildFollowReference, followParts, isVocal, notesToChroma, planEnsembles } from './followRef.js'
 import { parseMidiNotes } from './midiNotes.js'
 import { resolveMixerChannels } from './mixerLayout.js'
 
@@ -68,7 +68,7 @@ describe('notesToChroma', () => {
 
 describe('buildFollowReference', () => {
 	// Two voices: a phrase, a bar of rest, the same phrase again, then
-	// something different. The repetition must read as ambiguous.
+	// something different.
 	const phrase = [60, 62, 64, 65, 67, 65, 64, 62]
 	const notes = []
 	const add = (startMs, pitches, channel, offset = 0) => pitches.forEach((p, i) => notes.push({ onMs: startMs + i * 500, offMs: startMs + i * 500 + 480, pitch: p + offset, channel }))
@@ -79,72 +79,11 @@ describe('buildFollowReference', () => {
 	add(12000, [69, 71, 72, 74, 72, 71, 69, 67], 0)
 	add(12000, [53, 55, 57, 59, 57, 55, 53, 52], 1)
 
-	const reference = buildFollowReference(notes, [part(0, true), part(1, true)], { markersMs: [12000] })
+	const reference = buildFollowReference(notes, [part(0, true), part(1, true)])
 
 	it('has a frame grid and one entry per ensemble', () => {
 		expect(reference.frames).toBe(Math.ceil(16000 / 50))
 		expect(reference.ensembles.map((e) => e.id)).toEqual(['tutti', 'part:0', 'part:1'])
 		expect(reference.cens).toHaveLength(3)
-	})
-
-	it('finds the repeated phrase ambiguous and the new one not', () => {
-		const at = (ms) => reference.ambiguity[Math.round(ms / reference.censMs)]
-		expect(at(500)).toBeGreaterThan(0.9)
-		expect(at(6500)).toBeGreaterThan(0.9)
-		expect(at(12500)).toBeLessThan(at(500))
-	})
-
-	it('puts the entry prior at the start, after the rest and at the marker', () => {
-		const at = (ms) => reference.entryPrior[Math.round(ms / reference.censMs)]
-		expect(at(0)).toBe(1)
-		expect(at(6000)).toBeGreaterThanOrEqual(0.6)
-		expect(at(12000)).toBeGreaterThanOrEqual(0.8)
-		expect(at(2000)).toBe(0)
-	})
-})
-
-describe('ambiguityOf', () => {
-	it('is linear in memory and symmetric', () => {
-		const a = new Float32Array(12)
-		a[0] = 1
-		const b = new Float32Array(12)
-		b[5] = 1
-		const result = ambiguityOf([a, a, b, b, a, a], 2, 3)
-		expect(result[0]).toBeCloseTo(1)
-		expect(result[4]).toBeCloseTo(1)
-		expect(result[2]).toBeLessThan(0.5)
-	})
-
-	it('does not count the same bar in another verse as a twin', () => {
-		const a = new Float32Array(12)
-		a[0] = 1
-		// Frames 4-5 are a repeat of frames 0-1 on paper.
-		const printed = Int32Array.from([0, 1, 2, 3, 0, 1])
-		const b = new Float32Array(12)
-		b[5] = 1
-		const result = ambiguityOf([a, a, b, b, a, a], 2, 3, printed)
-		expect(result[0]).toBeLessThan(0.5)
-		expect(result[4]).toBeLessThan(0.5)
-	})
-})
-
-describe('nearestOccurrenceMs', () => {
-	// Three verses of two frames (100 ms each): frames 0-1, 2-3, 4-5 print alike.
-	const reference = { censMs: 100, printedFrame: Int32Array.from([0, 1, 0, 1, 0, 1]) }
-
-	it('keeps the place without a known position', () => {
-		expect(nearestOccurrenceMs(reference, 30, null)).toBe(30)
-	})
-
-	it('goes on into the next verse rather than back into the current one', () => {
-		// At the end of verse 2, bar 1 means verse 3.
-		expect(nearestOccurrenceMs(reference, 0, 380, { backCost: 0.5 })).toBe(400)
-	})
-
-	it('prefers a restart in the current verse over skipping ahead', () => {
-		// In the middle of verse 3 (frame 5), the search names bar 1 of verse 1.
-		expect(nearestOccurrenceMs(reference, 0, 550, { backCost: 0.5 })).toBe(400)
-		// With going back made expensive, the next verse wins instead.
-		expect(nearestOccurrenceMs(reference, 0, 350, { backCost: 2 })).toBe(400)
 	})
 })

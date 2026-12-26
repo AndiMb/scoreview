@@ -12,6 +12,7 @@
 // shows the frequency it measured (lib/referencePitch.js).
 
 import { A4_HZ } from './intonation.js'
+import { median } from './numeric.js'
 import { CLARITY_THRESHOLD } from './pitchDetect.js'
 
 /**
@@ -69,9 +70,7 @@ export function smooth(frames, windowMs, clarityThreshold = CLARITY_THRESHOLD) {
 	if (voiced.length === 0) {
 		return null
 	}
-	voiced.sort((a, b) => a - b)
-	const mid = Math.floor(voiced.length / 2)
-	return voiced.length % 2 ? voiced[mid] : (voiced[mid - 1] + voiced[mid]) / 2
+	return median(voiced)
 }
 
 /**

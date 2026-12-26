@@ -59,7 +59,7 @@ import NcModal from '@nextcloud/vue/components/NcModal'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import ScoreViewer from './ScoreViewer.vue'
 import SetlistEditor from './SetlistEditor.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { firstPlayableIndex } from '../lib/setlistNav.js'
 
 export default {
@@ -122,9 +122,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * Die leere Liste wurde gefuellt: jetzt mit dem ersten spielbaren

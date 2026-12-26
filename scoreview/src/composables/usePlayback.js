@@ -1,6 +1,6 @@
 import axios from '@nextcloud/axios'
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { createDropoutCounter, createFrameRateMeter } from '../lib/audioHealth.js'
 import { audioSession } from '../lib/audioSession.js'
 import { readTrackLayout } from '../lib/midiNotes.js'
@@ -19,8 +19,6 @@ import { createSilentClock } from '../lib/silentClock.js'
 import { createSoundFontCache } from '../lib/soundFontCache.js'
 import { readStored, writeStored } from '../lib/storage.js'
 import { WORKLET_URL } from '../workletUrl.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /** @type {?Promise<typeof import('../lib/player.js')>} */
 let playerModule = null
@@ -534,11 +532,7 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 		if (!lastSoundFontUrl || !soundFontCache.has(lastSoundFontUrl)) {
 			return null
 		}
-		const url = lastSoundFontUrl
-		return soundFontCache.get(url, (report) => {
-			const controller = new AbortController()
-			return { promise: fetchSoundFont(url, controller.signal, report), abort: () => controller.abort() }
-		})
+		return soundFontCache.get(lastSoundFontUrl, startSoundFont(lastSoundFontUrl))
 	}
 
 	/**
@@ -623,6 +617,9 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 		const renderTimeMs = clock.value.getCurrentTimeMs()
 		currentTimeMs.value = renderTimeMs
 		isPlaying.value = clock.value.isPlaying()
+		// A real recording (lib/audioClock.js) moves through the score at its
+		// own, changing pace, and not at all during applause.
+		const rate = clock.value.getRate?.() ?? tempo.value
 
 		updateLatency()
 		// Bei angehaltener Wiedergabe klingt nichts - dann steht der Cursor
@@ -632,7 +629,7 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 			? toDisplayTimeMs(renderTimeMs, latencyMs.value, tempo.value)
 			: renderTimeMs
 		displayTimeMs.value = isPlaying.value
-			? timeSmoother.update(rohe, nowMs, tempo.value)
+			? timeSmoother.update(rohe, nowMs, rate)
 			: rohe
 		if (!isPlaying.value) {
 			timeSmoother.reset()
@@ -646,7 +643,7 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 
 		// Bewusst mit der ROHEN Zeit: Die geglaettete versteckt genau das
 		// Stocken, das hier gesucht wird.
-		dropouts.update(renderTimeMs, nowMs, isPlaying.value, tempo.value)
+		dropouts.update(renderTimeMs, nowMs, isPlaying.value && rate > 0, rate)
 		frameMeter.update(nowMs)
 		frameRate.value = frameMeter.fps()
 		dropoutCount.value = dropouts.count()
@@ -814,7 +811,6 @@ export function usePlayback({ clock, durationMs, defaultTempoBpm }) {
 		manualOffsetMs,
 		automaticLatencyMs,
 		audioDiagnostics,
-		setManualOffsetMs,
 		onManualOffsetInput,
 		getAudioContext,
 		holdAudio,

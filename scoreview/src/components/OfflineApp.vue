@@ -95,10 +95,8 @@ import ScoreViewer from './ScoreViewer.vue'
 import { offlineSupported, useOffline } from '../composables/useOffline.js'
 import { preloadPlayer } from '../composables/usePlayback.js'
 import { readInitialState } from '../initialState.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { withAppVersion } from '../lib/assetVersion.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 const page = readInitialState('offline') ?? {}
 

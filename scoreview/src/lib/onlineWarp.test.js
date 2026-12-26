@@ -123,7 +123,7 @@ describe('createOnlineWarp', () => {
 		let toldError = 0
 		let untoldError = 0
 		for (let ms = 150; ms < 7500; ms += 150) {
-			toldError = Math.abs(told.step(liveAt('tutti', ms), null, null, 3).position * 50 - ms)
+			toldError = Math.abs(told.step(liveAt('tutti', ms), null, 3).position * 50 - ms)
 			untoldError = Math.abs(untold.step(liveAt('tutti', ms)).position * 50 - ms)
 		}
 		expect(toldError).toBeLessThanOrEqual(150)
@@ -148,7 +148,7 @@ describe('createOnlineWarp', () => {
 		for (let perf = 0; perf < 6000; perf += 50) {
 			const f = Math.floor(perf / ref.frameMs)
 			const tutti = ref.ensembles[0]
-			last = warp.step(Float32Array.from(tutti.chroma.subarray(f * 12, f * 12 + 12)), null, melody[Math.floor(perf / 500)])
+			last = warp.step(Float32Array.from(tutti.chroma.subarray(f * 12, f * 12 + 12)), melody[Math.floor(perf / 500)])
 		}
 		// "my part" was the low line; the voice sang the upper one.
 		expect(last.voice).toBe('v')

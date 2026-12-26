@@ -16,7 +16,7 @@ import { groupRows, groupSystems, nextRowScrollTop, nextScrollTop } from '../lib
  * @param {(pageIndex: number) => Array<object>} deps.measureRects Taktrechtecke einer Seite
  * @param {() => void} deps.onManualScroll das Autoscroll pausieren (es ist ein Nutzereingriff)
  * @param {() => boolean} [deps.spread] two pages side by side (A2): page by rows
- * @return {{page: (dir: number) => void, systemRects: () => Array}}
+ * @return {{page: (dir: number) => boolean, systemRects: () => Array}}
  */
 export function usePaging({ scrollEl, pages, measureRects, onManualScroll, spread = () => false }) {
 	/**
@@ -80,18 +80,28 @@ export function usePaging({ scrollEl, pages, measureRects, onManualScroll, sprea
 	 * Zwischenposition.
 	 *
 	 * @param {number} dir +1 vorwaerts, -1 zurueck
+	 * @return {boolean} whether there was anywhere to go - at the first and
+	 *   the last line there is not, and the setlist takes over
+	 *   (lib/pieceTurn.js)
 	 */
 	function page(dir) {
 		const el = scrollEl()
 		if (!el) {
-			return
+			return false
 		}
 		const viewport = { height: el.clientHeight, maxScrollTop: Math.max(0, el.scrollHeight - el.clientHeight) }
 		const target = spread()
 			? nextRowScrollTop(groupRows(pageRects()), systemRects(), viewport, el.scrollTop, dir)
 			: nextScrollTop(systemRects(), viewport, el.scrollTop, dir)
+		// Measured along the step: from the very top, the rule for rows aims
+		// at the first row's edge a few px further down - no step back. More
+		// than 1 px, for the browser's fractional scrollTop.
+		if ((target - el.scrollTop) * Math.sign(dir) <= 1) {
+			return false
+		}
 		onManualScroll()
 		el.scrollTo({ top: target, behavior: 'auto' })
+		return true
 	}
 
 	return { page, systemRects }

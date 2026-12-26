@@ -167,7 +167,7 @@ import Close from 'vue-material-design-icons/Close.vue'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import PlaylistMusic from 'vue-material-design-icons/PlaylistMusic.vue'
 import { useFullscreenContainer } from '../composables/useFullscreenContainer.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 /**
  * Nur Darstellung - Zustand und Blättern stehen in useSetlist.js und
@@ -234,9 +234,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		choose(i) {
 			this.listOpen = false

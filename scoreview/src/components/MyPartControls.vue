@@ -26,7 +26,7 @@
 
 <script>
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 // Radio values are text; "none" cannot clash with a part id, which is a number
 // in meta.json and its text on the server.
@@ -66,9 +66,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * @param {string} value

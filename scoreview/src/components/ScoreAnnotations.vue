@@ -57,14 +57,7 @@
 				</NcButton>
 			</div>
 			<div v-if="audience === 'parts'" class="scoreview-annotations-voices">
-				<NcCheckboxRadioSwitch
-					v-for="part in parts"
-					:key="part.id"
-					:modelValue="targetIds.includes(String(part.id))"
-					type="checkbox"
-					@update:modelValue="toggleTarget(part)">
-					{{ part.name }}
-				</NcCheckboxRadioSwitch>
+				<PartChoice v-model="targetIds" :parts="parts" />
 				<p v-if="targetIds.length === 0" class="scoreview-annotations-hint">
 					{{ t('Choose at least one voice.') }}
 				</p>
@@ -289,7 +282,6 @@
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
 import AccountMusic from 'vue-material-design-icons/AccountMusic.vue'
@@ -301,10 +293,12 @@ import Draw from 'vue-material-design-icons/Draw.vue'
 import LockOutline from 'vue-material-design-icons/LockOutline.vue'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import PlusCircleOutline from 'vue-material-design-icons/PlusCircleOutline.vue'
+import PartChoice from './PartChoice.vue'
 import { stampName } from './ScoreStamps.vue'
 import StampSymbol from './StampSymbol.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { isWithoutVoice } from '../lib/annotationFilter.js'
+import { targetPartsOf } from '../lib/partChoice.js'
 import { STAMP_CODES } from '../lib/stampLayout.js'
 
 // Spiegelt AnnotationController::MAX_CONTENT_LENGTH. Bewusst hier verdoppelt
@@ -331,7 +325,7 @@ const MAX_CONTENT_LENGTH = 10000
 export default {
 	name: 'ScoreAnnotations',
 
-	components: { NcButton, NcCheckboxRadioSwitch, NcNoteCard, PlusCircleOutline, Check, Close, Pencil, Delete, Draw, AccountGroup, AccountMusic, AccountStar, LockOutline, StampSymbol },
+	components: { NcButton, NcNoteCard, PartChoice, PlusCircleOutline, Check, Close, Pencil, Delete, Draw, AccountGroup, AccountMusic, AccountStar, LockOutline, StampSymbol },
 
 	props: {
 		// Die Notizen, die diese Person sieht - bereits eingeordnet
@@ -410,9 +404,7 @@ export default {
 
 		/** Die gewaehlten Zielstimmen in der Form der API. */
 		targetParts() {
-			return this.parts
-				.filter((part) => this.targetIds.includes(String(part.id)))
-				.map((part) => ({ id: String(part.id), name: part.name }))
+			return targetPartsOf(this.parts, this.targetIds)
 		},
 
 		audienceComplete() {
@@ -451,9 +443,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		stampName(code) {
 			return stampName(code)
@@ -476,13 +466,6 @@ export default {
 				return this.isLeader
 			}
 			return a.mine || a.visibility === 'shared'
-		},
-
-		toggleTarget(part) {
-			const id = String(part.id)
-			this.targetIds = this.targetIds.includes(id)
-				? this.targetIds.filter((x) => x !== id)
-				: [...this.targetIds, id]
 		},
 
 		armStamp(code) {

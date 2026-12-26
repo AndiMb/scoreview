@@ -1,5 +1,5 @@
 import { getCurrentScope, onScopeDispose, ref } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { chroma36, fftSizeFor, spectrumLevelDb } from '../lib/chroma.js'
 import { shownBetweenReports } from '../lib/followerTime.js'
 import { createGeneration } from '../lib/generation.js'
@@ -10,8 +10,6 @@ import { createVoicePitch } from '../lib/voicePitch.js'
 
 /** One tap of features - the rate the follower was measured at (tools/follow/replay.mjs HOP_MS). */
 const TAP_MS = 50
-
-const t = (text) => translate('scoreview', text)
 
 // How early the page turns is kept on the device, not with the account: it
 // depends on how much of the score the screen shows.

@@ -10,6 +10,13 @@ describe('keyMap.resolveKey', () => {
 		}
 	})
 
+	it('goes to the next piece with Shift, also in performance mode', () => {
+		for (const performance of [false, true]) {
+			expect(resolveKey({ code: 'PageDown', shiftKey: true }, { performance })).toEqual({ command: 'nextPiece', action: 'nextPiece', preventDefault: true })
+			expect(resolveKey({ code: 'PageUp', shiftKey: true }, { performance })).toEqual({ command: 'previousPiece', action: 'nextPiece', preventDefault: true })
+		}
+	})
+
 	it('laesst die Pfeile hoch/runter ausserhalb der Aufführung nativ scrollen', () => {
 		expect(resolveKey({ code: 'ArrowDown' })).toEqual({ command: 'scroll', action: null, preventDefault: false })
 	})

@@ -38,6 +38,7 @@ use OCP\IRequest;
  * file in Files, so that check only keeps accidents out.
  */
 class PdfController extends Controller {
+	use ReadsUpload;
 	use JsonErrors;
 
 	public const EXTENSION = '.pdf';
@@ -84,12 +85,7 @@ class PdfController extends Controller {
 			return new JSONResponse(['error' => $this->l->t('You cannot save files in this folder.')], Http::STATUS_FORBIDDEN);
 		}
 
-		$maxBytes = $this->features->pdfMaxBytes();
-		$declared = $this->request->getHeader('Content-Length');
-		if ($declared !== '' && (int)$declared > $maxBytes) {
-			return $this->tooLarge();
-		}
-		$pdf = $this->body->readToStream($maxBytes);
+		$pdf = $this->readUpload($this->features->pdfMaxBytes());
 		if ($pdf === null) {
 			return $this->tooLarge();
 		}

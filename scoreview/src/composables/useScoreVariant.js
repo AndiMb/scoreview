@@ -1,10 +1,8 @@
 import { computed, ref, watch } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { shareRefusalText } from '../lib/shareRefusals.js'
 import { readStored, writeStored } from '../lib/storage.js'
 import { availableSource, FORMATS, keyForChoice, sourceOptions } from '../lib/variantChoice.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /** The page format belongs to the device, not to the person (E19). */
 const FORMAT_KEY = 'scoreview-variant-format'
@@ -228,7 +226,6 @@ export function useScoreVariant(deps) {
 		concert,
 		transposeNotation,
 		hasTransposingParts,
-		wantedKey,
 		status,
 		errorCode,
 		errorText,

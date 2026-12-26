@@ -10,7 +10,6 @@ import {
 	noteMarksIn,
 	ownNotes,
 	problemList,
-	targetAt,
 	targetIn,
 } from './intonation.js'
 import { trackPitch } from './pitchDetect.js'
@@ -99,7 +98,9 @@ describe('centsOff / foldOctave / classify', () => {
 	})
 })
 
-describe('targetAt', () => {
+describe('targetIn', () => {
+	const targetAt = (notes, channels, ms, hz) => targetIn(ownNotes(notes, channels), ms, hz)
+
 	it('findet die Note der eigenen Stimme, in der Pause nichts', () => {
 		expect(targetAt(NOTES, [1], 2500).pitch).toBe(67)
 		expect(targetAt(NOTES, [0], 2500).pitch).toBe(71)

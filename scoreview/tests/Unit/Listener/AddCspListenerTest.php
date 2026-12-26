@@ -204,6 +204,6 @@ class AddCspListenerTest extends TestCase {
 	public function testLaesstDieCspUnberuehrtWennDerServerSelbstKonvertiert(): void {
 		$policy = $this->policyFor('', rueckfall: false);
 		$this->assertStringNotContainsString('worker-src', $policy);
-		$this->assertStringNotContainsString('blob:', $policy);
+		$this->assertDoesNotMatchRegularExpression('/(script|connect)-src [^;]*blob:/', $policy);
 	}
 }

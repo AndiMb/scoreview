@@ -53,6 +53,7 @@ use OCP\IUserManager;
  * Sitzung.
  */
 class RecordingController extends Controller {
+	use ReadsUpload;
 	use JsonErrors;
 
 	public function __construct(
@@ -126,17 +127,7 @@ class RecordingController extends Controller {
 			return $this->notFound();
 		}
 
-		// Zuerst die angekuendigte Laenge, dann der gelesene Rumpf - beides
-		// mit derselben Grenze. Die Angabe allein reicht nicht (sie kann
-		// fehlen oder luegen), spart aber im ehrlichen Fall das Einlesen von
-		// hundert Megabyte, nur um sie danach abzulehnen.
-		$maxBytes = $this->features->maxRecordingSeconds() * WavFormat::BYTES_PER_SECOND + WavFormat::MAX_HEADER_BYTES;
-		$declared = $this->request->getHeader('Content-Length');
-		if ($declared !== '' && (int)$declared > $maxBytes) {
-			return $this->refused(new RecordingException(RecordingException::TOO_LONG));
-		}
-		// Als Strom, nicht als String: siehe RequestBodyReader.
-		$wav = $this->body->readToStream($maxBytes);
+		$wav = $this->readUpload($this->features->maxRecordingSeconds() * WavFormat::BYTES_PER_SECOND + WavFormat::MAX_HEADER_BYTES);
 		if ($wav === null) {
 			return $this->refused(new RecordingException(RecordingException::TOO_LONG));
 		}

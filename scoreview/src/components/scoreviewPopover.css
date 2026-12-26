@@ -62,3 +62,20 @@
 	font-size: 0.85em;
 	line-height: 1.3;
 }
+
+/*
+ * Touch targets: a range input has no NcButton variable (see ScoreViewer.vue
+ * for --default-clickable-area), so the thumb is enlarged here - globally,
+ * because the sliders sit in many components and in popovers on <body>.
+ */
+@media (pointer: coarse) {
+	:is(.scoreview-viewer, .scoreview-popover) input[type="range"]::-webkit-slider-thumb {
+		width: 24px;
+		height: 24px;
+	}
+
+	:is(.scoreview-viewer, .scoreview-popover) input[type="range"]::-moz-range-thumb {
+		width: 24px;
+		height: 24px;
+	}
+}

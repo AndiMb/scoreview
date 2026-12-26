@@ -190,11 +190,7 @@ class ConversionService {
 	 * @return array{title: ?string, composer: ?string, searchText: ?string}
 	 */
 	public static function searchFields(string $metaJson): array {
-		try {
-			$meta = json_decode($metaJson, true, 512, JSON_THROW_ON_ERROR);
-		} catch (\JsonException) {
-			$meta = null;
-		}
+		$meta = json_decode($metaJson, true);
 		if (!is_array($meta)) {
 			return ['title' => null, 'composer' => null, 'searchText' => null];
 		}
@@ -219,11 +215,7 @@ class ConversionService {
 	 * @return array{pageCount: ?int, measureCount: ?int}
 	 */
 	public static function countsFromMeta(string $metaJson): array {
-		try {
-			$meta = json_decode($metaJson, true, 512, JSON_THROW_ON_ERROR);
-		} catch (\JsonException) {
-			$meta = null;
-		}
+		$meta = json_decode($metaJson, true);
 		$count = static fn (string $key): ?int => is_array($meta) && is_numeric($meta[$key] ?? null) ? (int)$meta[$key] : null;
 		return ['pageCount' => $count('pages'), 'measureCount' => $count('measures')];
 	}
@@ -451,10 +443,8 @@ class ConversionService {
 	 */
 	public function deleteAllForFile(int $fileId): void {
 		$this->store->delete((string)$fileId);
-		foreach ($this->mapper->findAllByFileId($fileId) as $conversion) {
-			$this->mapper->delete($conversion);
-		}
-		// Their files went with the folder above.
+		$this->mapper->deleteByFileId($fileId);
+		// The variants' files went with the folder above.
 		$this->variants->deleteRowsForFile($fileId);
 	}
 

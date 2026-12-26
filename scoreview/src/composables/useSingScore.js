@@ -1,7 +1,7 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { LANE_PAST_MS } from '../lib/singLane.js'
 import {
 	DEFAULT_SING_LEVEL,
@@ -16,8 +16,6 @@ import {
 	unitChords,
 	unitNotes,
 } from '../lib/singScore.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /**
  * Frames kept before the oldest chord still to judge: the onset is searched
@@ -465,6 +463,14 @@ export function useSingScore({ fileId, enabled, intonation, notes, myChannels, m
 		}
 		laneFrames = []
 	}, { flush: 'sync' })
+
+	// The microphone switched off from elsewhere (the red dot, a hidden page):
+	// nothing is heard any more, and the run would count as silence.
+	watch(() => intonation.live.value, (on, was) => {
+		if (!on && was && active.value) {
+			stop()
+		}
+	})
 
 	// A new loop is a new unit with its own best scores.
 	watch(() => {

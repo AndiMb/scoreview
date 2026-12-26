@@ -101,5 +101,5 @@ export function useSpeedTrainer({ loopActive, effectiveTempoBpm, minTempoBpm, ma
 		passes.value = 0
 	}
 
-	return { startBpm, targetBpm, stepBpm, active, passes, prefill, start, stop, toggle, onLoopWrap, reset }
+	return { startBpm, targetBpm, stepBpm, active, passes, stop, toggle, onLoopWrap, reset }
 }

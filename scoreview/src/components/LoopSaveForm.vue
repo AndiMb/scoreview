@@ -44,14 +44,7 @@
 				</NcButton>
 			</div>
 			<div v-if="audience === 'parts'" class="scoreview-loop-save-voices">
-				<NcCheckboxRadioSwitch
-					v-for="part in parts"
-					:key="part.id"
-					:modelValue="targetIds.includes(String(part.id))"
-					type="checkbox"
-					@update:modelValue="toggleTarget(part)">
-					{{ part.name }}
-				</NcCheckboxRadioSwitch>
+				<PartChoice v-model="targetIds" :parts="parts" />
 				<p v-if="targetIds.length === 0" class="scoreview-popover-hint">
 					{{ t('Choose at least one voice.') }}
 				</p>
@@ -79,7 +72,6 @@
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
@@ -87,19 +79,21 @@ import AccountMusic from 'vue-material-design-icons/AccountMusic.vue'
 import Check from 'vue-material-design-icons/Check.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import LockOutline from 'vue-material-design-icons/LockOutline.vue'
-import { translate } from '../l10n.js'
+import PartChoice from './PartChoice.vue'
+import { t } from '../l10n.js'
+import { targetPartsOf } from '../lib/partChoice.js'
 
 export default {
 	name: 'LoopSaveForm',
 
 	components: {
+		PartChoice,
 		AccountGroup,
 		AccountMusic,
 		Check,
 		Close,
 		LockOutline,
 		NcButton,
-		NcCheckboxRadioSwitch,
 		NcNoteCard,
 		NcTextField,
 	},
@@ -152,14 +146,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
-
-		toggleTarget(part) {
-			const id = String(part.id)
-			this.targetIds = this.targetIds.includes(id) ? this.targetIds.filter((x) => x !== id) : [...this.targetIds, id]
-		},
+		t,
 
 		save() {
 			if (!this.complete) {
@@ -169,7 +156,7 @@ export default {
 				name: this.name.trim(),
 				visibility: this.audience,
 				targetParts: this.audience === 'parts'
-					? this.parts.filter((p) => this.targetIds.includes(String(p.id))).map((p) => ({ id: String(p.id), name: p.name }))
+					? targetPartsOf(this.parts, this.targetIds)
 					: null,
 			})
 		},

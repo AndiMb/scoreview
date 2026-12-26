@@ -19,7 +19,7 @@
 // Zeit auf measures.json abgebildet wird und damit von selbst in der
 // Zaehlung des Viewers landet.
 
-import { resolveMeasurePosition } from './scoreLayout.js'
+import { measureAt, resolveMeasurePosition } from './scoreLayout.js'
 
 /**
  * @typedef {{measure:number, concertKey:number, mode:?string}} KeyFact
@@ -149,14 +149,11 @@ export function keyByElid(timeline, keys, measuresTimeline, durationMs) {
 			firstTime.set(event.elid, event.timeMs)
 		}
 	}
-	const measureAt = (timeMs) => measuresTimeline
-		? resolveMeasurePosition(measuresTimeline, timeMs, durationMs)?.measureNumber ?? null
-		: null
 	const cache = new Map()
 	return (elid) => {
 		if (!cache.has(elid)) {
 			const timeMs = firstTime.get(elid)
-			const measure = timeMs === undefined ? null : measureAt(timeMs)
+			const measure = timeMs === undefined ? null : measureAt(measuresTimeline, timeMs, durationMs)
 			cache.set(elid, (measure === null ? keys[0] : keyAt(keys, measure)).concertKey ?? 0)
 		}
 		return cache.get(elid)

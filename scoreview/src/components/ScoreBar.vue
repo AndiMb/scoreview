@@ -94,7 +94,7 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import DotsHorizontal from 'vue-material-design-icons/DotsHorizontal.vue'
 import LiveValue from './LiveValue.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 export default {
 	name: 'ScoreBar',
@@ -164,9 +164,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * Den Transport beobachten, solange er steht - als Funktions-Ref,

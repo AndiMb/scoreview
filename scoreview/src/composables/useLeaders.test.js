@@ -7,7 +7,7 @@ const axiosPost = vi.fn()
 const axiosDelete = vi.fn()
 vi.mock('@nextcloud/axios', () => ({ default: { get: axiosGet, post: axiosPost, delete: axiosDelete } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (url) => url }))
-vi.mock('../l10n.js', () => ({ translate: (app, text) => text }))
+vi.mock('../l10n.js', () => ({ t: (text) => text }))
 
 const { useLeaders } = await import('./useLeaders.js')
 

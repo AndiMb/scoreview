@@ -166,20 +166,28 @@ export function activeSyllable({ syllableVerses, events, occ }, eventIndex) {
 export function versesByElid(blocks) {
 	const map = new Map()
 	for (const b of blocks) {
-		for (const v of b.verses) {
-			for (const w of v.words) {
-				for (const s of w.syllables) {
-					const list = map.get(s.elid) ?? []
-					if (!list.includes(v.verse)) {
-						list.push(v.verse)
-						list.sort((a, b2) => a - b2)
-					}
-					map.set(s.elid, list)
+		addVerses(map, b.verses)
+	}
+	return map
+}
+
+/**
+ * @param {Map<number, number[]>} map place -> verses with text there, sorted
+ * @param {Array<{verse:number, words:Word[]}>} verses
+ */
+function addVerses(map, verses) {
+	for (const v of verses) {
+		for (const w of v.words) {
+			for (const s of w.syllables) {
+				const list = map.get(s.elid) ?? []
+				if (!list.includes(v.verse)) {
+					list.push(v.verse)
+					list.sort((a, b) => a - b)
 				}
+				map.set(s.elid, list)
 			}
 		}
 	}
-	return map
 }
 
 /**
@@ -296,18 +304,7 @@ export function choirVersesByElid(blocks) {
 	for (const block of blocks) {
 		for (const row of block.rows) {
 			const map = byStaff.get(row.staff) ?? new Map()
-			for (const v of row.verses) {
-				for (const w of v.words) {
-					for (const s of w.syllables) {
-						const list = map.get(s.elid) ?? []
-						if (!list.includes(v.verse)) {
-							list.push(v.verse)
-							list.sort((a, b) => a - b)
-						}
-						map.set(s.elid, list)
-					}
-				}
-			}
+			addVerses(map, row.verses)
 			byStaff.set(row.staff, map)
 		}
 	}

@@ -196,7 +196,7 @@ msgstr ""
 msgid "The storage for recordings on this server is full. Please tell your administrator."
 msgstr ""
 
-#: lib/Controller/RecordingController.php
+#: lib/Controller/RecordingController.php lib/Controller/ScoreAudioController.php
 msgid "Recording not found."
 msgstr ""
 
@@ -432,7 +432,7 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: src/components/AdminSettings.vue src/components/OfflineApp.vue src/components/PrintToolbar.vue src/components/ScoreStatus.vue
+#: src/components/AdminSettings.vue src/components/AudioFilePanel.vue src/components/OfflineApp.vue src/components/PrintToolbar.vue src/components/ScoreStatus.vue
 msgid "Loading…"
 msgstr ""
 
@@ -546,6 +546,54 @@ msgstr ""
 
 #: src/components/AppearanceControls.vue
 msgid "Blue"
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "Put an audio file into the folder of this score, and it appears here: the cursor then follows the recording."
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "File too large"
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "Put away"
+msgstr ""
+
+#: src/components/AudioFilePanel.vue src/components/LoopSaveForm.vue src/components/PracticeExportControls.vue src/components/PrintToolbar.vue src/components/RecordingPanel.vue src/components/ScoreAnnotations.vue src/components/SetlistEditor.vue src/components/ViewerPanels.vue
+msgid "Cancel"
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "Use {name}"
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "Use"
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "Loading the recording: {percent} %"
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "Comparing the recording with the score: {percent} %"
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "Available once the sound of the score has loaded."
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "The recording and the score match only partly. It may be another piece or another arrangement."
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "The recording leaves this passage out."
+msgstr ""
+
+#: src/components/AudioFilePanel.vue
+msgid "Play, jump, loop and tempo work as usual. The mixer and transposing do not change a recording."
 msgstr ""
 
 #: src/components/CoachControls.vue
@@ -784,10 +832,6 @@ msgstr ""
 msgid "Only singers of the chosen voices see it"
 msgstr ""
 
-#: src/components/LoopSaveForm.vue src/components/PracticeExportControls.vue src/components/PrintToolbar.vue src/components/RecordingPanel.vue src/components/ScoreAnnotations.vue src/components/SetlistEditor.vue src/components/ViewerPanels.vue
-msgid "Cancel"
-msgstr ""
-
 #: src/components/LyricsView.vue
 msgid "All parts"
 msgstr ""
@@ -798,6 +842,26 @@ msgstr ""
 
 #: src/components/LyricsView.vue
 msgid "Staff {n}"
+msgstr ""
+
+#: src/components/MicErrorCard.vue
+msgid "Open in browser"
+msgstr ""
+
+#: src/components/MicErrorCard.vue
+msgid "The microphone is not available here. In the Nextcloud app it cannot be used; in a browser it may have been blocked for this site."
+msgstr ""
+
+#: src/components/MicErrorCard.vue
+msgid "No microphone was found."
+msgstr ""
+
+#: src/components/MicErrorCard.vue
+msgid "The microphone is being used by another application."
+msgstr ""
+
+#: src/components/MicErrorCard.vue src/components/TunerPanel.vue
+msgid "The microphone could not be started."
 msgstr ""
 
 #: src/components/MicIndicator.vue src/components/RecordingPanel.vue
@@ -1160,10 +1224,6 @@ msgstr ""
 msgid "Loading page {loaded} of {count}…"
 msgstr ""
 
-#: src/components/RecordingPanel.vue src/components/SingPanel.vue
-msgid "Open in browser"
-msgstr ""
-
 #: src/components/RecordingPanel.vue
 msgid "Own recordings"
 msgstr ""
@@ -1366,22 +1426,6 @@ msgstr ""
 
 #: src/components/RecordingPanel.vue
 msgid "Onsets on average {ms} ms early."
-msgstr ""
-
-#: src/components/RecordingPanel.vue src/components/SingPanel.vue
-msgid "The microphone is not available here. In the Nextcloud app it cannot be used; in a browser it may have been blocked for this site."
-msgstr ""
-
-#: src/components/RecordingPanel.vue src/components/SingPanel.vue
-msgid "No microphone was found."
-msgstr ""
-
-#: src/components/RecordingPanel.vue src/components/SingPanel.vue
-msgid "The microphone is being used by another application."
-msgstr ""
-
-#: src/components/RecordingPanel.vue src/components/SingPanel.vue src/components/TunerPanel.vue
-msgid "The microphone could not be started."
 msgstr ""
 
 #: src/components/RecordingPanel.vue
@@ -1724,6 +1768,22 @@ msgstr ""
 msgid "Technical detail"
 msgstr ""
 
+#: src/components/ScoreViewer.vue
+msgid "Turn once more for the next piece: {title}"
+msgstr ""
+
+#: src/components/ScoreViewer.vue
+msgid "Turn back once more for the previous piece: {title}"
+msgstr ""
+
+#: src/components/ScoreViewer.vue src/components/SetlistBar.vue
+msgid "Next piece"
+msgstr ""
+
+#: src/components/ScoreViewer.vue src/components/SetlistBar.vue
+msgid "Previous piece"
+msgstr ""
+
 #: src/components/ScoreViewer.vue src/components/SetlistBar.vue src/components/ViewerHints.vue
 msgid "Dismiss"
 msgstr ""
@@ -1765,15 +1825,7 @@ msgid "Setlist"
 msgstr ""
 
 #: src/components/SetlistBar.vue
-msgid "Previous piece"
-msgstr ""
-
-#: src/components/SetlistBar.vue
 msgid "Setlist {title}: show all pieces"
-msgstr ""
-
-#: src/components/SetlistBar.vue
-msgid "Next piece"
 msgstr ""
 
 #: src/components/SetlistBar.vue src/components/ViewerPanels.vue
@@ -2325,6 +2377,10 @@ msgid "Recording and intonation"
 msgstr ""
 
 #: src/components/ViewerPanels.vue src/components/barTools.js
+msgid "Play a real recording"
+msgstr ""
+
+#: src/components/ViewerPanels.vue src/components/barTools.js
 msgid "Practice log"
 msgstr ""
 
@@ -2418,6 +2474,26 @@ msgstr ""
 
 #: src/composables/useAnnotations.js
 msgid "A drawing beside the music was not saved. Start it on the staff."
+msgstr ""
+
+#: src/composables/useAudioFile.js src/composables/useRecorder.js
+msgid "The recordings could not be loaded."
+msgstr ""
+
+#: src/composables/useAudioFile.js
+msgid "This recording is too long. Cut out the piece first."
+msgstr ""
+
+#: src/composables/useAudioFile.js
+msgid "The recording could not be loaded."
+msgstr ""
+
+#: src/composables/useAudioFile.js
+msgid "This does not seem to be a recording of this score."
+msgstr ""
+
+#: src/composables/useAudioFile.js
+msgid "Your browser cannot play this audio file."
 msgstr ""
 
 #: src/composables/useConversionStatus.js src/composables/useScoreVariant.js
@@ -2566,10 +2642,6 @@ msgstr ""
 
 #: src/composables/useRecorder.js
 msgid "The recording could not be played."
-msgstr ""
-
-#: src/composables/useRecorder.js
-msgid "The recordings could not be loaded."
 msgstr ""
 
 #: src/composables/useRecorder.js

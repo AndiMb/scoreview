@@ -1,12 +1,10 @@
 import { computed, ref } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { transposeKey } from '../lib/noteNames.js'
 import { channelsOfPart } from '../lib/panLayout.js'
 import { keyAt } from '../lib/scoreFacts.js'
 import { resolveMeasurePosition } from '../lib/scoreLayout.js'
 import { MODE_TONIC, MODE_VOICE, pitchName, resolveStartTone } from '../lib/startTone.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /** Feste Dauer, wenn niemand einen Knopf haelt (Folge-Befehl „Ton", E10). */
 const FIXED_TONE_MS = 2000

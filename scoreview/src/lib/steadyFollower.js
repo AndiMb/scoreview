@@ -1,6 +1,6 @@
 // Experimental, behind the switch `feature_score_follower`: the microphone
-// follower the viewer runs (workers/followerWorker.js), and the one
-// tools/follow/replay.mjs measures as `follower: 'steady'`.
+// follower the viewer runs (workers/followerWorker.js) and
+// tools/follow/replay.mjs measures.
 //
 // Features in, place in the score out - pure, no DOM, no AudioContext, no
 // clock of its own. Built for a choir singing through, where a singer must
@@ -10,7 +10,7 @@
 //   search across the piece: what is heard is matched in a band around the
 //   current place (lib/onlineWarp.js) and nowhere else. A place far away
 //   that happens to sound alike - the same phrase in another verse - cannot
-//   be taken; lib/scoreFollower.js searched for it once a second and leapt.
+//   be taken; a search across the piece leaps there.
 // - It reckons in time, not in taps. A phone's main thread taps late or not
 //   at all while the page renders and scrolls. Measured on phone recordings
 //   with every fifth tap missing: counting each tap as 50 ms, bars within
@@ -36,7 +36,7 @@
 // The displayed time never moves back except by a tap: where the display is
 // ahead of the sound, it waits.
 
-import { createTuningState, fold12, onsetFlux } from './chroma.js'
+import { createTuningState, fold12 } from './chroma.js'
 import { buildQuery, searchReference } from './globalSearch.js'
 import { createLevelGate } from './listenGates.js'
 import { clamp } from './numeric.js'
@@ -85,7 +85,7 @@ const DEFAULTS = Object.freeze({
 	// recordings with the main thread stalled 0.3 s every 2 s: bars within
 	// one bar 93.4 -> 99.8 %. With two in a row or an advantage of 0.03 it
 	// took wrong places on complete taps (99.7 -> 95.6 %, three wrong turns);
-	// a match of 0.8, as the search across the piece asks for, never came
+	// a match of 0.8 never came
 	// (0.65-0.71 at the true place on those recordings).
 	nearbyEveryMs: 1000,
 	queryMs: 4000,
@@ -148,7 +148,6 @@ export function createSteadyFollower(reference, options = {}) {
 	const recent = []
 	let evidenceSince = null
 	let jumped = false
-	let previousDb = null
 	// The last seconds of chroma, one entry per reference frame of time.
 	const history = []
 	const historyLength = Math.round(o.queryMs / frameMs)
@@ -197,14 +196,6 @@ export function createSteadyFollower(reference, options = {}) {
 	function step(frame, atMs) {
 		const audible = !!frame.c36 && gate.accept(frame.levelDb, atMs)
 		const chroma = audible ? fold12(frame.c36, tuning, { learn: false }).chroma : null
-		let onset = null
-		if (chroma) {
-			const flux = onsetFlux(previousDb, chroma, frame.levelDb)
-			previousDb = flux.db
-			onset = flux.flux ? { flux: flux.flux, strength: flux.strength } : null
-		} else {
-			previousDb = null
-		}
 		let matched = false
 		if (phase !== 'searching') {
 			const passedMs = Math.max(0, atMs - (lastAt ?? atMs))
@@ -219,7 +210,7 @@ export function createSteadyFollower(reference, options = {}) {
 			const frames = clamp(Math.round(exact), 1, Math.round(o.maxGapMs / frameMs))
 			frameRest = clamp(exact - frames, -1, 1)
 			remember(chroma, frames)
-			const result = warp.step(chroma, onset, voice, frames)
+			const result = warp.step(chroma, voice, frames, singing())
 			matched = result.matched
 			note(matched, atMs)
 			if (matched) {
@@ -335,7 +326,7 @@ export function createSteadyFollower(reference, options = {}) {
 	function onSilence(atMs, position) {
 		// A pause is no evidence against the place.
 		unmatchedSince = null
-		if (position !== null && reference.ensembles.every((e) => e.silent[position])) {
+		if (restAt(position)) {
 			// A rest of everyone is written there: the display counts through it.
 			silentSince = null
 			return
@@ -391,6 +382,25 @@ export function createSteadyFollower(reference, options = {}) {
 		}
 	}
 
+	/**
+	 * Whether the music is taken to go on between two taps: the display runs,
+	 * singing was heard within the last second, or a rest of everyone is
+	 * written at the place.
+	 *
+	 * @return {boolean}
+	 */
+	function singing() {
+		return running || evidenceSince !== null || restAt(warp.position())
+	}
+
+	/**
+	 * @param {?number} position reference frame
+	 * @return {boolean} whether everyone rests there
+	 */
+	function restAt(position) {
+		return position !== null && reference.ensembles.every((e) => e.silent[position])
+	}
+
 	function pause() {
 		phase = 'paused'
 		running = false
@@ -437,9 +447,6 @@ export function createSteadyFollower(reference, options = {}) {
 
 	return {
 		anchor,
-		// The place is never looked for on the page: kept for the callers
-		// that tell lib/scoreFollower.js what is on screen.
-		setView: () => {},
 		step,
 		shownMs,
 		state: () => last,

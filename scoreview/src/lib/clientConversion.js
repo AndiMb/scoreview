@@ -4,14 +4,15 @@
 // Reihenfolge der Engine-Aufrufe, Größenschranke, Zeitgrenzen und die
 // Übersetzung eines Fehlschlags in einen Code.
 //
-// **Warum die Reihenfolge zählt.** Sie ist dieselbe wie in
-// `converter/convert.mjs::convert()`, und die Umformung macht mit
-// `toPositions()` sogar dasselbe Modul. Nur so sind die Artefakte aus dem
-// Browser dieselben wie die vom Server - gemessen: timing/measures/meta Byte
-// für Byte identisch.
+// **Dieselben Engine-Aufrufe wie auf dem Server**: Beide Wege benutzen
+// `converter/lib/engineRun.mjs`. Nur so sind die Artefakte aus dem Browser
+// dieselben wie die vom Server - gemessen: timing/measures/meta Byte für Byte
+// identisch.
 
-import { checkVariant, toPositions, toVariantMeta } from '../../converter/lib/artifacts.mjs'
-import { engineViewOptions, parseVariantKey } from '../../converter/lib/variantKey.mjs'
+import { checkVariant } from '../../converter/lib/artifacts.mjs'
+import { renderBase, renderVariant } from '../../converter/lib/engineRun.mjs'
+import { ConversionError } from '../../converter/lib/errors.mjs'
+import { parseVariantKey } from '../../converter/lib/variantKey.mjs'
 
 /** Partitur größer als das, was einem Gerät im Browser zuzumuten ist. */
 export const CLIENT_TOO_LARGE = 'client_too_large'
@@ -102,6 +103,11 @@ function alsClientFehler(fehler, code) {
 	if (fehler instanceof ClientConversionError) {
 		return fehler
 	}
+	if (fehler instanceof ConversionError) {
+		// Named by the shared run (`no_pages`) - the same code the server
+		// would report for this score.
+		return new ClientConversionError(fehler.errorCode, fehler.message)
+	}
 	return new ClientConversionError(code, fehler?.message ?? String(fehler))
 }
 
@@ -138,7 +144,7 @@ export async function convertInBrowser({ fetchSource, loadEngine, maxBytes = 0, 
 		)
 	}
 
-	return mitEngine({ bytes, loadEngine, grenze, onProgress }, (score) => erzeugeArtefakte(score, onProgress))
+	return mitEngine({ bytes, loadEngine, grenze, onProgress }, (score, onPage) => renderBase(score, onPage))
 }
 
 /**
@@ -176,7 +182,7 @@ export async function convertVariantInBrowser({ fetchSource, loadEngine, key, ba
 	if (maxBytes > 0 && bytes.byteLength > maxBytes) {
 		throw new ClientConversionError(CLIENT_TOO_LARGE, `Score is ${bytes.byteLength} bytes, the limit is ${maxBytes}.`)
 	}
-	const artefakte = await mitEngine({ bytes, loadEngine, grenze, onProgress }, (score) => erzeugeVariante(score, variant, key, onProgress))
+	const artefakte = await mitEngine({ bytes, loadEngine, grenze, onProgress }, (score, onPage) => renderVariant(score, key, variant, onPage))
 	const { problems } = checkVariant(base, { ...artefakte, svgs: artefakte.pages })
 	if (problems.length > 0) {
 		throw new ClientConversionError(CONVERSION_FAILED, `Variant ${key} fails its invariants: ${problems.join('; ')}`)
@@ -193,7 +199,7 @@ export async function convertVariantInBrowser({ fetchSource, loadEngine, key, ba
  * @param {() => Promise<object>} lauf.loadEngine
  * @param {{import: number, start: number, convert: number}} lauf.grenze
  * @param {(fortschritt: object) => void} lauf.onProgress
- * @param {(score: object) => Promise<object>} produce
+ * @param {(score: object, onPage: (page: number, of: number) => void) => Promise<object>} produce
  * @return {Promise<object>}
  */
 async function mitEngine({ bytes, loadEngine, grenze, onProgress }, produce) {
@@ -224,12 +230,14 @@ async function mitEngine({ bytes, loadEngine, grenze, onProgress }, produce) {
 	}
 
 	try {
-		return await withDeadline(
-			produce(score),
+		const artefakte = await withDeadline(
+			produce(score, (page, of) => onProgress({ phase: 'pages', page, of })),
 			grenze.convert,
 			CONVERSION_FAILED,
 			'The conversion did not finish in time.',
 		)
+		onProgress({ phase: 'done' })
+		return artefakte
 	} catch (fehler) {
 		throw alsClientFehler(fehler, CONVERSION_FAILED)
 	} finally {
@@ -244,71 +252,4 @@ async function mitEngine({ bytes, loadEngine, grenze, onProgress }, produce) {
 			// zunichtemachen - die Wasm-Instanz ist dann ohnehin verloren.
 		}
 	}
-}
-
-/**
- * @param {object} score
- * @param {(fortschritt: object) => void} onProgress
- * @return {Promise<object>}
- */
-async function erzeugeArtefakte(score, onProgress) {
-	const pageCount = await score.npages()
-	if (pageCount < 1) {
-		throw new ClientConversionError(CONVERSION_FAILED, 'The engine returned no SVG page.')
-	}
-
-	const pages = []
-	for (let i = 0; i < pageCount; i++) {
-		onProgress({ phase: 'pages', page: i + 1, of: pageCount })
-		pages.push(await score.saveSvg(i))
-	}
-
-	const artefakte = {
-		pages,
-		midi: await score.saveMidi(),
-		timing: toPositions(JSON.parse(await score.savePositions(true))),
-		measures: toPositions(JSON.parse(await score.savePositions(false))),
-		meta: await score.metadata(),
-	}
-	onProgress({ phase: 'done' })
-	return artefakte
-}
-
-/**
- * @param {object} score
- * @param {object} variant parsed key (converter/lib/variantKey.mjs)
- * @param {string} key
- * @param {(fortschritt: object) => void} onProgress
- * @return {Promise<object>}
- */
-async function erzeugeVariante(score, variant, key, onProgress) {
-	if (variant.source.kind === 'ex') {
-		const stored = (await score.metadata()).excerpts ?? []
-		if (variant.source.index >= stored.length) {
-			throw new ClientConversionError(CONVERSION_FAILED, `The score has no stored part ${variant.source.index}.`)
-		}
-		await score.setExcerptId(variant.source.index)
-	} else if (variant.source.kind === 'part') {
-		const [id] = await score.generateExcerpts([variant.source.partId])
-		await score.setExcerptId(id)
-	}
-	await score.applyView(engineViewOptions(variant))
-
-	const pageCount = await score.npages()
-	if (pageCount < 1) {
-		throw new ClientConversionError(CONVERSION_FAILED, 'The engine returned no SVG page.')
-	}
-	const pages = []
-	for (let i = 0; i < pageCount; i++) {
-		onProgress({ phase: 'pages', page: i + 1, of: pageCount })
-		pages.push(await score.saveSvg(i))
-	}
-	const artefakte = {
-		pages,
-		timing: toPositions(JSON.parse(await score.savePositions(true))),
-		measures: toPositions(JSON.parse(await score.savePositions(false, true))),
-		meta: toVariantMeta(await score.metadata(), await score.viewMapping(), key),
-	}
-	onProgress({ phase: 'done' })
-	return artefakte
 }

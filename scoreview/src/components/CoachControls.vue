@@ -31,7 +31,7 @@
 
 <script>
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 export default {
 	name: 'CoachControls',
@@ -69,9 +69,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

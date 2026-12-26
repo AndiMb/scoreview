@@ -29,7 +29,7 @@
 			class="scoreview-band-system"
 			:style="layouts[i].frame">
 			<div
-				v-if="rendered(crop.index)"
+				v-if="rendered(i)"
 				class="scoreview-band-shift"
 				:style="layouts[i].shift">
 				<ScorePage
@@ -39,10 +39,10 @@
 					:zoom="layouts[i].zoom"
 					:systemRects="systemRectsByPage[crop.page] ?? NO_RECTS"
 					:loopDimRects="loopDimRectsByPage[crop.page] ?? NO_RECTS"
-					:cursorRect="crop.index === cursorCrop ? cursorRect : null"
-					:cursorElid="crop.index === cursorCrop ? cursorElid : null"
-					:needle="crop.index === cursorCrop ? needle : null"
-					:liveNoteMarks="crop.index === cursorCrop ? liveNoteMarks : NO_MARKS"
+					:cursorRect="i === cursorCrop ? cursorRect : null"
+					:cursorElid="i === cursorCrop ? cursorElid : null"
+					:needle="i === cursorCrop ? needle : null"
+					:liveNoteMarks="i === cursorCrop ? liveNoteMarks : NO_MARKS"
 					@noteClick="(e) => $emit('noteClick', e)"
 					@markerClick="(e) => $emit('markerClick', e)"
 					@indexed="(e) => $emit('indexed', e)"
@@ -55,7 +55,8 @@
 <script>
 import axios from '@nextcloud/axios'
 import ScorePage from './ScorePage.vue'
-import { translate } from '../l10n.js'
+import { NO_RECTS } from '../composables/useScoreSession.js'
+import { t } from '../l10n.js'
 import { pageForCursor, pageStep, planBandPage } from '../lib/bandPaging.js'
 import { cropsInLoop } from '../lib/loopFocus.js'
 import { BASE_PAGE_WIDTH_PX, parseViewBox } from '../lib/scoreLayout.js'
@@ -71,7 +72,6 @@ import { bandAnchor, bandScale, bandWindow, cropIndexAt, frameAt, lyricBaselines
  */
 const LEAD = 0.08
 
-const NO_RECTS = Object.freeze([])
 // One empty list for every frame without the cursor: a new [] each render
 // would count as a changed prop.
 const NO_MARKS = Object.freeze([])
@@ -525,17 +525,40 @@ export default {
 			}
 		},
 
-		/** Pedal, Bild↓ und Wischen: a page on in a wide system, else a system. */
+		/**
+		 * Pedal, Bild↓ und Wischen: a page on in a wide system, else a system.
+		 *
+		 * @return {boolean} false at the end of the band - then the setlist
+		 *   takes over (lib/pieceTurn.js)
+		 */
 		next() {
-			if (!this.step(1)) {
-				this.goTo(this.current + 1)
-			}
+			return this.turn(1)
 		},
 
+		/** @return {boolean} false at the start of the band */
 		previous() {
-			if (!this.step(-1)) {
-				this.goTo(this.current - 1)
+			return this.turn(-1)
+		},
+
+		/**
+		 * @param {1|-1} direction
+		 * @return {boolean} whether there was anything left that way
+		 */
+		turn(direction) {
+			// Asked of the scroller, not of `current`: several short systems
+			// can stand side by side at the end, and none of them moves the
+			// band any further.
+			const scroller = this.$refs.scroller
+			const room = scroller
+				? (direction > 0 ? scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft : scroller.scrollLeft)
+				: 0
+			if (room <= 1) {
+				return false
 			}
+			if (!this.step(direction)) {
+				this.goTo(this.current + direction)
+			}
+			return true
 		},
 
 		/**
@@ -668,9 +691,7 @@ export default {
 			})
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

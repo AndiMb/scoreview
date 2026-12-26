@@ -18,6 +18,7 @@
 // it drops out and its weight goes to the parts that can be judged.
 
 import { classify, DEFAULT_SKIP_ATTACK_MS, DEFAULT_THRESHOLDS, evaluateNote, worstClass } from './intonation.js'
+import { median } from './numeric.js'
 import { DEFAULT_RHYTHM_THRESHOLDS, evaluateRhythm, LEVEL_HOP_MS } from './rhythm.js'
 
 export const SING_LEVELS = Object.freeze(['easy', 'choir', 'strict'])
@@ -123,7 +124,7 @@ export function unitChords(notes) {
 /**
  * Judge a chord of my part by the note of it that was sung: the one that
  * scores best, as the needle takes the nearest note of a divisi
- * (intonation.js targetAt). Judged against the top note, the lower half of
+ * (intonation.js targetIn). Judged against the top note, the lower half of
  * a divided part would never score.
  *
  * @param {Array<object>} frames
@@ -245,12 +246,10 @@ function heardPitch(evaluated, note, tempoFactor, thresholds) {
 	const voiced = evaluated.curve
 		.filter((p) => p.scoreMs >= note.onMs + DEFAULT_SKIP_ATTACK_MS * tempoFactor && p.cents !== null)
 		.map((p) => p.cents)
-		.sort((a, b) => a - b)
 	if (voiced.length < MIN_HEARD_FRAMES) {
 		return evaluated
 	}
-	const mid = Math.floor(voiced.length / 2)
-	const medianCents = voiced.length % 2 ? voiced[mid] : (voiced[mid - 1] + voiced[mid]) / 2
+	const medianCents = median(voiced)
 	return { medianCents, class: classify(medianCents, thresholds) }
 }
 

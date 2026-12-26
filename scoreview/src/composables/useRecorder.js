@@ -1,13 +1,11 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { captureToScoreMs } from '../lib/recordingAlign.js'
 import { serverError } from '../lib/serverError.js'
 import { encodeWav, WAV_SAMPLE_RATE } from '../lib/wavCodec.js'
 import { useRecordingPlayer } from './useRecordingPlayer.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /** Kennung der noch nicht gespeicherten Aufnahme in `listening`. */
 export const PENDING = 'pending'
@@ -101,6 +99,9 @@ export function useRecorder({
 		: null))
 
 	let generation = 0
+	// Counts the starts: off and on again during the browser's prompt, the
+	// first one's answer must not decide about the second.
+	let startNumber = 0
 	let confirmFor = null
 	// Laufende Aufnahme.
 	let chunks = []
@@ -186,8 +187,9 @@ export function useRecorder({
 		recordingFileId = fileId()
 		stopListening()
 		phase.value = 'starting'
+		const mine = ++startNumber
 		const acquired = await microphone.acquire('recorder', { onStop: () => stop() })
-		if (phase.value !== 'starting') {
+		if (phase.value !== 'starting' || mine !== startNumber) {
 			// Waehrend der Rueckfrage des Browsers schon wieder beendet.
 			if (acquired) {
 				microphone.release('recorder')

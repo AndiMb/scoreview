@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampLevel, COACH_PROGRAM, coachMix, DEFAULT_OTHERS_LEVEL, programsToRestore } from './coachMix.js'
+import { clampLevel, COACH_PROGRAM, coachMix, DEFAULT_OTHERS_LEVEL } from './coachMix.js'
 import { PAN_MINE, PAN_OTHERS } from './panLayout.js'
 
 const programs = new Map([[0, 52], [1, 52], [2, 53], [3, 52]])
@@ -36,19 +36,6 @@ describe('coachMix', () => {
 	it('liefert ohne eigene Stimme nichts', () => {
 		expect(coachMix({ channels: [0, 1], myChannels: null })).toBeNull()
 		expect(coachMix({ channels: [0, 1], myChannels: [] })).toBeNull()
-	})
-})
-
-describe('programsToRestore', () => {
-	it('stellt genau die von Coach veraenderten Programme zurueck', () => {
-		const mix = coachMix({ channels: [0, 1, 2, 3], myChannels: [2], programs })
-		expect([...programsToRestore(programs, mix.programs)]).toEqual([[2, 53]])
-	})
-
-	it('laesst eine Stimme in Ruhe, die schon Klavier war', () => {
-		const before = new Map([[0, 0], [1, 52]])
-		const mix = coachMix({ channels: [0, 1], myChannels: [0], programs: before })
-		expect(programsToRestore(before, mix.programs).size).toBe(0)
 	})
 })
 

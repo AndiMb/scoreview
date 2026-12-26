@@ -42,6 +42,7 @@ class HealthService {
 	 * @return array<string, mixed>
 	 */
 	public function collect(): array {
+		$fallbackReason = $this->clientFallback->reason();
 		return [
 			'backend' => $this->backend->current(),
 			'sidecar' => $this->sidecarStatus(),
@@ -52,8 +53,8 @@ class HealthService {
 			// trotzdem laeuft. Was hier dazukommt, ist die Antwort auf
 			// "warum sehen die Nutzerinnen dann Partituren?".
 			'clientFallback' => [
-				'active' => $this->clientFallback->applies(),
-				'reason' => $this->clientFallback->reason(),
+				'active' => $fallbackReason !== null,
+				'reason' => $fallbackReason,
 			],
 			'soundFont' => $this->soundFontStatus(),
 			'cron' => $this->cronStatus(),
@@ -105,7 +106,7 @@ class HealthService {
 		// erreichbare Quelle), und was meldet der Sidecar?
 		$override = ConversionConfig::browserSoundFontUrl($this->appConfig);
 		$fetchUrl = $this->soundFontService->getFetchUrl();
-		$cachedVersion = $this->appConfig->getValueString(Application::APP_ID, 'soundfont_cache_version');
+		$cachedVersion = $this->soundFontService->getVersion();
 		$sidecarInfo = null;
 		$error = null;
 		// Auf dem lokalen Weg gibt es keinen Sidecar zu fragen - und eine

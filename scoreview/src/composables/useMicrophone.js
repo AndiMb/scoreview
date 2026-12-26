@@ -48,6 +48,13 @@ export function useMicrophone({ audioContext, holdAudio = () => () => {} }) {
 	/** Der letzte Fehler: {kind: 'blocked'|'noDevice'|'busy'|'other', name}. */
 	const error = ref(null)
 	const active = computed(() => consumers.value.length > 0)
+	/**
+	 * Who wants the microphone, on or still starting: consumer -> its latest
+	 * request. A user may switch off and on again while the browser asks;
+	 * only the latest request gets the chain, and an answer to an older one
+	 * must not take it away again.
+	 */
+	const wanted = new Map()
 
 	let stream = null
 	let context = null
@@ -82,10 +89,14 @@ export function useMicrophone({ audioContext, holdAudio = () => () => {} }) {
 	 * @param {() => void} [options.onStop] gerufen, wenn die Strecke von aussen
 	 *   abgeschaltet wird (roter Punkt, Stueckwechsel)
 	 * @return {Promise<?{context: AudioContext, source: MediaStreamAudioSourceNode, inputLatencyMs: number, onBlocks?: (listener: (block: {samples: Float32Array, contextTimeSec: number}) => void) => (() => void), attachPort?: (port: MessagePort) => boolean, detachPort?: () => void}>}
-	 *   null, wenn das Mikrofon nicht verfuegbar ist - dann steht der Grund in `error`
+	 *   null, wenn das Mikrofon nicht verfuegbar ist - dann steht der Grund in `error` -
+	 *   or when this request was withdrawn or replaced meanwhile
 	 */
 	async function acquire(consumer, { onStop } = {}) {
 		error.value = null
+		const request = {}
+		wanted.set(consumer, request)
+		const withdrawn = () => wanted.get(consumer) !== request
 		try {
 			if (!starting) {
 				starting = ensureStream().finally(() => {
@@ -93,18 +104,25 @@ export function useMicrophone({ audioContext, holdAudio = () => () => {} }) {
 				})
 			}
 			await starting
-			if (mayUseCapturePath(consumer)) {
+			if (!withdrawn() && mayUseCapturePath(consumer)) {
 				await ensureCapture()
 			}
 		} catch (err) {
-			if (err?.name === TORN_DOWN) {
+			const stale = withdrawn()
+			if (!stale) {
+				wanted.delete(consumer)
+			}
+			if (stale || err?.name === TORN_DOWN) {
+				teardownIfUnwanted()
 				// Kein Geraetefehler, sondern gewollt abgeschaltet - keine Meldung.
 				return null
 			}
 			error.value = { kind: classifyMicError(err), name: err?.name ?? '' }
-			if (consumers.value.length === 0) {
-				teardown()
-			}
+			teardownIfUnwanted()
+			return null
+		}
+		if (withdrawn()) {
+			teardownIfUnwanted()
 			return null
 		}
 		if (!consumers.value.includes(consumer)) {
@@ -176,8 +194,18 @@ export function useMicrophone({ audioContext, holdAudio = () => () => {} }) {
 	 */
 	function release(consumer) {
 		stopHandlers.delete(consumer)
+		wanted.delete(consumer)
 		consumers.value = consumers.value.filter((c) => c !== consumer)
-		if (consumers.value.length === 0) {
+		teardownIfUnwanted()
+	}
+
+	/**
+	 * Off, unless somebody has the microphone or is about to get it. While
+	 * the stream is being opened there is nothing to take down yet - acquire()
+	 * asks again once it is there.
+	 */
+	function teardownIfUnwanted() {
+		if (wanted.size === 0 && !starting) {
 			teardown()
 		}
 	}
@@ -194,8 +222,9 @@ export function useMicrophone({ audioContext, holdAudio = () => () => {} }) {
 			}
 		}
 		stopHandlers.clear()
+		wanted.clear()
 		consumers.value = []
-		teardown()
+		teardownIfUnwanted()
 	}
 
 	async function ensureStream() {
@@ -247,9 +276,12 @@ export function useMicrophone({ audioContext, holdAudio = () => () => {} }) {
 			return Promise.resolve()
 		}
 		if (!capturing) {
-			capturing = buildCapture().finally(() => {
-				capturing = null
+			const building = buildCapture().finally(() => {
+				if (capturing === building) {
+					capturing = null
+				}
 			})
+			capturing = building
 		}
 		return capturing
 	}
@@ -284,6 +316,9 @@ export function useMicrophone({ audioContext, holdAudio = () => () => {} }) {
 
 	function teardown() {
 		sidePort = false
+		// A capture node still being built belongs to this chain, not to the
+		// next one.
+		capturing = null
 		if (captureNode) {
 			// 'stop' also closes an attached port in the worklet.
 			captureNode.port.postMessage('stop')
@@ -331,8 +366,5 @@ export function useMicrophone({ audioContext, holdAudio = () => () => {} }) {
 		acquire,
 		release,
 		turnOff,
-		clearError: () => {
-			error.value = null
-		},
 	}
 }

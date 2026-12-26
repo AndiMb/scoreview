@@ -3,12 +3,11 @@ import {
 	computeActualSizeZoom,
 	computeFitPageZoom,
 	computeFitWidthZoom,
-	computePinchZoom,
 	MAX_ZOOM,
 	MIN_ZOOM,
 } from '../lib/scoreLayout.js'
 import { fitSpreadPageZoom, fitSpreadWidthZoom } from '../lib/spreadLayout.js'
-import { createPinchPreview } from './pinchPreview.js'
+import { createPinchGesture } from './pinchGesture.js'
 import { createZoomGesture } from './zoomGesture.js'
 
 // Zoomschritt fuer Tastatur (+/-) und Strg+Mausrad - multiplikativ, damit sich
@@ -82,18 +81,6 @@ export function useZoom({ rootEl, scrollEl, spread = () => false, onWidth = () =
 	// erzwingt „ganze Seite" und schaltet die Kopplung dabei ab.
 	let followedWidthBeforeFullscreen = false
 	let viewportObserver = null
-	let isPinching = false
-	// One zoom change per frame during a pinch: touchmove fires faster than
-	// the screen refreshes on many devices, and every change re-lays out all
-	// pages.
-	let pinchFrame = null
-	let pinchZoom = null
-	let pinchStartDistance = 0
-	let pinchStartZoom = 1
-	// While two fingers move, a scale on the compositor; the zoom itself is
-	// set when they let go (pinchPreview.js).
-	const preview = createPinchPreview()
-	let previewing = false
 
 	/**
 	 * Einziger Weg, `zoom` zu setzen, außer der Fensterbreiten-Automatik
@@ -346,80 +333,14 @@ export function useZoom({ rootEl, scrollEl, spread = () => false, onWidth = () =
 	}
 
 	// --- Pinch ---------------------------------------------------------------
-	// Reagiert nur auf echte Zweifinger-Gesten; ein einzelner Finger scrollt
-	// normal weiter. The browser's own pinch zoom is switched off by
-	// `touch-action` on the pages (ScoreViewer.vue), so the listeners are
-	// passive and call no preventDefault().
-
-	function touchDistance(touches) {
-		const dx = touches[0].clientX - touches[1].clientX
-		const dy = touches[0].clientY - touches[1].clientY
-		return Math.sqrt((dx * dx) + (dy * dy))
-	}
-
-	function onTouchStart(event) {
-		if (event.touches.length === 2) {
-			isPinching = true
-			pinchStartDistance = touchDistance(event.touches)
-			pinchStartZoom = zoom.value
-			pinchZoom = null
-			previewing = preview.supported(event.currentTarget)
-			if (previewing) {
-				preview.start(event.currentTarget, event.touches)
-			}
-		}
-	}
-
-	function onTouchMove(event) {
-		if (isPinching && event.touches.length === 2) {
-			pinchZoom = computePinchZoom(pinchStartDistance, touchDistance(event.touches), pinchStartZoom)
-			if (pinchFrame === null) {
-				pinchFrame = requestAnimationFrame(() => {
-					pinchFrame = null
-					if (previewing) {
-						preview.show(pinchZoom / pinchStartZoom)
-					} else {
-						set(pinchZoom)
-					}
-				})
-			}
-		}
-	}
-
-	function cancelPinchFrame() {
-		if (pinchFrame !== null) {
-			cancelAnimationFrame(pinchFrame)
-			pinchFrame = null
-		}
-	}
-
-	function onTouchEnd(event) {
-		if (event.touches.length < 2 && isPinching) {
-			isPinching = false
-			endPinch()
-		}
-	}
-
-	/** Commits the previewed zoom: one layout for the whole gesture. */
-	function endPinch() {
-		cancelPinchFrame()
-		if (previewing) {
-			preview.end()
-			previewing = false
-			if (pinchZoom !== null) {
-				set(pinchZoom)
-			}
-		}
-		pinchZoom = null
-	}
+	// Shared with the system band (pinchGesture.js).
+	const pinch = createPinchGesture({ current: () => zoom.value, commit: set, limits: { min: MIN_ZOOM, max: MAX_ZOOM } })
 
 	function stop() {
 		viewportObserver?.disconnect()
 		viewportObserver = null
 		gesture.cancel()
-		cancelPinchFrame()
-		preview.end()
-		previewing = false
+		pinch.stop()
 	}
 
 	// A safety net, not the order: the viewer stops this explicitly where
@@ -438,7 +359,6 @@ export function useZoom({ rootEl, scrollEl, spread = () => false, onWidth = () =
 		stop()
 		pageDimensions.value = {}
 		pendingPreset = null
-		isPinching = false
 	}
 
 	/**
@@ -494,9 +414,9 @@ export function useZoom({ rootEl, scrollEl, spread = () => false, onWidth = () =
 		toggleFullscreen,
 		onFullscreenChange,
 		disposeFullscreen,
-		onTouchStart,
-		onTouchMove,
-		onTouchEnd,
+		onTouchStart: pinch.onTouchStart,
+		onTouchMove: pinch.onTouchMove,
+		onTouchEnd: pinch.onTouchEnd,
 		stop,
 		reset,
 	}

@@ -35,6 +35,10 @@ export const KEY_BINDINGS = Object.freeze([
 	{ code: 'ArrowLeft', normal: ['previousMeasure', 'seek'], performance: ['pageUp', 'page'] },
 	{ code: 'ArrowDown', normal: ['scroll', null], performance: ['pageDown', 'page'] },
 	{ code: 'ArrowUp', normal: ['scroll', null], performance: ['pageUp', 'page'] },
+	// To the next piece of an open setlist at once, without turning to its
+	// end first. Also in performance mode, like the buttons of the list.
+	{ code: 'PageDown', shift: true, normal: ['nextPiece', 'nextPiece'], performance: ['nextPiece', 'nextPiece'] },
+	{ code: 'PageUp', shift: true, normal: ['previousPiece', 'nextPiece'], performance: ['previousPiece', 'nextPiece'] },
 	{ code: 'PageDown', normal: ['pageDown', 'page'], performance: ['pageDown', 'page'] },
 	{ code: 'PageUp', normal: ['pageUp', 'page'], performance: ['pageUp', 'page'] },
 	{ code: 'Home', normal: ['scroll', null], performance: ['scroll', null] },

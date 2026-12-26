@@ -6,12 +6,51 @@ All notable changes to ScoreView. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Setlists: a pedal leads on to the next piece. At the last line one more
+  step offers it, the step after it opens it; back at the first line it
+  goes to the previous piece the same way, also in performance mode. The
+  offer also appears when playback reaches the end. `Shift+PgDn` and
+  `Shift+PgUp` switch at once.
+- Play a real recording along the notes: an audio file in the folder of the
+  score can play instead of the synthesizer. ScoreView compares it with the
+  score in the browser, also when the choir goes flat, sings in another key
+  or leaves bars out, and cursor, jumps, loop and tempo then follow it.
+
 ### Fixed
 
 - Turn pages by listening: the cursor stays on a tapped note until the
   follower has heard something, instead of creeping on for a moment and
   being put back, and it no longer runs a little past the last note at
   the end of a piece.
+- System band: with "Show only the loop" the band stayed empty when the
+  loop was not at the start of the score. It shows the looped systems and
+  the cursor again.
+- Turn pages by listening: with short systems and an early page turn the
+  view no longer leaves a system before its middle, and the follower keeps
+  its place while nobody sings on a busy phone.
+- Switching the microphone off and on again while the browser still asks
+  for permission no longer leaves the tuner, the recorder or the page
+  turning without sound.
+- Singing with a score ends when the microphone is switched off elsewhere,
+  instead of counting the rest as silence.
+- Leaving a score while its sound is still waking up no longer raises an
+  error.
+- A practice track whose name is taken is saved without being rendered a
+  second time, and next to the score it was made from even if the piece
+  changed meanwhile.
+- A score without pages gets the same message when it is converted in the
+  browser as when the server converts it.
+- Pages scrolled past quickly are released again on long scores, and the
+  sliders have their larger handle on touch screens everywhere.
+- Sidecar: `MSCORE_TIMEOUT_SECONDS=0` means no time limit for the jobs too.
+
+### Changed
+
+- Evaluating a recording and preparing a score for page turning take less
+  work in the browser. Many duplicated helpers became one, in the viewer,
+  the app's PHP code, the converter and the sidecar.
 
 ## [1.34.0] – 2026-12-12
 

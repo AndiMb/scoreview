@@ -1,5 +1,5 @@
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { createGeneration } from '../lib/generation.js'
 import {
 	classify,
@@ -13,6 +13,7 @@ import {
 	targetIn,
 	worstClass,
 } from '../lib/intonation.js'
+import { median } from '../lib/numeric.js'
 import { captureToScoreMs, recordingToScoreMs } from '../lib/recordingAlign.js'
 import { framesAt440 } from '../lib/referencePitch.js'
 import { evaluateRhythm, medianOnsetMs } from '../lib/rhythm.js'
@@ -30,8 +31,6 @@ const LIVE_SMOOTHING_FRAMES = 5
  * needle faster than this, and the smoothing still sees every frame.
  */
 const NEEDLE_MIN_INTERVAL_MS = 80
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /**
  * Intonationsrueckmeldung: live am Cursor und danach aus einer
@@ -603,10 +602,4 @@ export function useIntonation({
 		reset,
 		destroy,
 	}
-}
-
-function median(values) {
-	const sorted = [...values].sort((a, b) => a - b)
-	const mid = Math.floor(sorted.length / 2)
-	return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }

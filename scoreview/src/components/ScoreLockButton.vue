@@ -40,7 +40,7 @@
 import Lock from 'vue-material-design-icons/Lock.vue'
 import LockOpenVariantOutline from 'vue-material-design-icons/LockOpenVariantOutline.vue'
 import { EXIT_HOLD_MS } from '../composables/usePerformanceMode.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 const RADIUS = 16
 
@@ -86,9 +86,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		onPointerDown(event) {
 			if (event.button !== undefined && event.button !== 0) {

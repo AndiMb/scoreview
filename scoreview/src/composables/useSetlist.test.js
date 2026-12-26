@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const axiosGet = vi.fn()
 vi.mock('@nextcloud/axios', () => ({ default: { get: axiosGet } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (url) => url }))
-vi.mock('../l10n.js', () => ({ translate: (app, text) => text }))
+vi.mock('../l10n.js', () => ({ t: (text) => text }))
 
 const { useSetlist } = await import('./useSetlist.js')
 

@@ -7,16 +7,7 @@
 		<NcNoteCard v-if="needPart" type="info">
 			{{ t('Choose your part first.') }}
 		</NcNoteCard>
-		<!-- As in RecordingPanel (E8): the Android app's WebView refuses the
-			microphone, the browser grants it. -->
-		<NcNoteCard v-if="micError" :type="micError.kind === 'blocked' ? 'warning' : 'error'">
-			<p>{{ micErrorText }}</p>
-			<p v-if="micError.kind === 'blocked' && browserUrl">
-				<a :href="browserUrl" target="_blank" rel="noopener noreferrer">
-					{{ t('Open in browser') }}
-				</a>
-			</p>
-		</NcNoteCard>
+		<MicErrorCard v-if="micError" :error="micError" :browserUrl="browserUrl" />
 		<NcNoteCard v-if="error" type="error">
 			{{ error }}
 		</NcNoteCard>
@@ -167,13 +158,14 @@ import Close from 'vue-material-design-icons/Close.vue'
 import Delete from 'vue-material-design-icons/Delete.vue'
 import MicrophoneIcon from 'vue-material-design-icons/Microphone.vue'
 import Repeat from 'vue-material-design-icons/Repeat.vue'
-import { translate } from '../l10n.js'
+import MicErrorCard from './MicErrorCard.vue'
+import { t } from '../l10n.js'
 import { labelText } from '../lib/singLane.js'
 
 export default {
 	name: 'SingPanel',
 
-	components: { Close, Delete, MicrophoneIcon, NcButton, NcCheckboxRadioSwitch, NcNoteCard, Repeat },
+	components: { Close, Delete, MicErrorCard, MicrophoneIcon, NcButton, NcCheckboxRadioSwitch, NcNoteCard, Repeat },
 
 	props: {
 		active: { type: Boolean, default: false },
@@ -194,18 +186,6 @@ export default {
 	emits: ['toggle', 'update:level', 'update:view', 'jump', 'loop', 'clear', 'dismiss'],
 
 	computed: {
-		micErrorText() {
-			switch (this.micError?.kind) {
-				case 'blocked':
-					return this.t('The microphone is not available here. In the Nextcloud app it cannot be used; in a browser it may have been blocked for this site.')
-				case 'noDevice':
-					return this.t('No microphone was found.')
-				case 'busy':
-					return this.t('The microphone is being used by another application.')
-				default:
-					return this.t('The microphone could not be started.')
-			}
-		},
 
 		levels() {
 			return [
@@ -233,9 +213,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		pct(value) {
 			return value === null || value === undefined ? '–' : `${value} %`

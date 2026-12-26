@@ -12,7 +12,7 @@ vi.mock('@nextcloud/axios', () => ({
 }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (url) => url }))
 vi.mock('@nextcloud/notify_push', () => ({ listen: () => false }))
-vi.mock('../l10n.js', () => ({ translate: (app, text) => text }))
+vi.mock('../l10n.js', () => ({ t: (text) => text }))
 
 const { useFollowSession } = await import('./useFollowSession.js')
 

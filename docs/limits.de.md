@@ -1,4 +1,4 @@
-<!-- translation-of: limits.md sha256:aca0889e2f22 -->
+<!-- translation-of: limits.md sha256:e9741d53f9f2 -->
 # Grenzwerte und bekannte Einschränkungen
 
 [English](limits.md) · **Deutsch** — Die englische Fassung ist maßgeblich.
@@ -144,13 +144,15 @@ statt der des Webservers; zu lesen gibt es also nichts.
 
 ## Bekannte Lücken
 
-**D.C./D.S./Coda-Sprünge.** MuseScores `--score-media` rollt sie nicht in
-zusätzliche Timing-Events aus – geprüft mit handgeschriebenem MusicXML als
-Eingabe, siehe [M7](architecture.md#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht).
-Ob eine in der MuseScore-GUI angelegte Jump/Marker-Struktur ausgerollt wird, ist
-ungeprüft. Wirkung im Fehlerfall: Der Cursor bleibt an einem Sprung stehen,
-statt mitzuspringen; die restliche Partitur bleibt normal navigierbar. Reguläre
-Wiederholungen und Volten funktionieren gemessen korrekt.
+**D.C./D.S./Coda als bloßer Text.** Wiederholungen, Volten und die Sprünge aus
+MuseScores Palette „Wiederholungen & Sprünge“ werden durchgespielt, und der
+Cursor geht mit – gemessen mit „D.C. al Fine“ und „D.S. al Coda“, mit der Engine
+und mit MuseScore selbst, siehe
+[M7](architecture.md#m7-wiederholungen-und-sprünge-rollen-sich-aus).
+Ein Sprung, der nur als Text in der Partitur steht, ist keiner: Ton und Cursor
+laufen geradeaus weiter. Genau das lässt auch ein MusicXML-Import von
+`<sound dacapo="yes"/>` übrig; den Sprung einmal aus der Palette zu setzen,
+behebt es.
 
 **Große Partituren.** Orchesterpartituren sind nicht gemessen. Die
 Server-Messreihe oben stammt von Chorsätzen bis fünf Seiten; im Browser ist
@@ -461,8 +463,11 @@ Daraus folgt für den Betrieb:
 - **Nextclouds Viewer zeigt nach einem Stückwechsel weiter den ursprünglichen
   Dateinamen** in seiner Kopfzeile, wenn die Setliste aus einer Partitur
   heraus geöffnet wurde. Die Setlisten-Leiste nennt das richtige Stück.
-- **Ein Pedal oder eine Taste für „nächstes Stück“ gibt es nicht.** Pedale
-  blättern innerhalb eines Stücks; der Wechsel geht über die Setlisten-Leiste.
+- **Ein Pedal erreicht das nächste Stück nur vom Ende des laufenden aus.** Der
+  erste Schritt über die letzte Zeile hinaus bietet es an, der zweite nimmt es;
+  ein zweiter Schritt binnen 0,6 Sekunden gilt als Prellen des Pedals.
+  `Umschalt+Bild↓` wechselt sofort, aber nur wenige Pedale können das senden.
+  Nach dem Wechsel beginnt das neue Stück nicht von selbst zu spielen.
 - **Mobil nur über eine Partitur.** Die Apps bieten für `*.setlist.md` Text an,
   nicht ScoreView; eine Setliste öffnet sich dort über eine ihrer Partituren.
   Im Editor lassen sich mobil nur Stücke aus dem Ordner der offenen Partitur
@@ -572,7 +577,7 @@ Geräten und mit echter Eingangslatenz ist das nicht nachgemessen.
   ([M10](architecture.md#m10-die-engine-schreibt-segment-notenzeile-und-stimme-ins-svg)).
 - **Bei Wiederholungen zeigt die Färbung den zuletzt bewerteten Durchgang.**
   Derselbe Notenkopf steht für beide Durchgänge
-  ([M7](architecture.md#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht)).
+  ([M7](architecture.md#m7-wiederholungen-und-sprünge-rollen-sich-aus)).
 - **Das Tempo der Aufnahme übernimmt die Begleitung beim Start des
   Abhörens** – eine Aufnahme lässt sich nicht strecken. Eine spätere Änderung
   des Tempos während des Abhörens wird nicht nachgeführt.
@@ -684,6 +689,37 @@ Geräten und mit echter Eingangslatenz ist das nicht nachgemessen.
 - **Freigegeben heißt: alle mit Zugriff auf die Datei können sie abrufen.**
   Welche Stimmen sie sehen, entscheidet der Browser wie bei Stimmnotizen –
   wer keine Stimme gewählt hat, sieht sie gedimmt, mit dem Namen der Stimme.
+
+### Echte Aufnahmen
+
+Eine Tondatei im Ordner einer Partitur kann statt des Synthesizers erklingen,
+und der Cursor folgt ihr
+([E26](architecture.md#e26-echte-aufnahmen-folgen-den-noten-abgeglichen-im-browser)).
+
+- **Genauigkeit**, gemessen an fünf vollständigen Choraufnahmen vom Handy,
+  gegen automatisch gesetzte Taktmarken, die niemand nach Gehör geprüft hat:
+  die halbe Zeit auf 0,12 bis 0,23 s genau, bei vier der fünf mehr als 90 %
+  innerhalb von 0,8 s. Bei der fünften, einem Strophenlied, lag ein Viertel der
+  Zeit mehr als 2 s neben den Marken; ob dort die Marken oder der Abgleich
+  falsch sind, ist offen.
+- **Gleich klingende Strophen sind nicht zu unterscheiden.** Der Abgleich hört,
+  welche Töne klingen, nicht den Text. Lässt eine Aufnahme eine Strophe aus,
+  steht der Cursor womöglich in der falschen, bei der richtigen Musik.
+- **Probenaufnahmen mit Abbrüchen und Neuanfängen gehen nicht**: Die Aufnahme
+  muss einmal durch das Stück laufen. Sie darf Takte auslassen und davor und
+  danach Ansagen oder Applaus enthalten.
+- **Ein anderes Stück fällt nicht immer auf.** Von vier absichtlich falschen
+  Paaren wurden zwei abgelehnt, die beiden anderen liefen mit einer Warnung.
+- **Mixer, Transponieren und Stimmton wirken nicht auf eine Aufnahme**, und eine
+  Aufnahme, die einen Halbton oder mehr neben den Noten liegt, wird erkannt,
+  aber nicht korrigiert.
+- **Das erste Mal dauert**: Der Abgleich brauchte für 4 min Aufnahme am
+  Schreibtischrechner rund 5 s; am Handy ist es nicht gemessen. Das Gerät merkt
+  sich das Ergebnis.
+- **Höchstens 200 MB und 30 Minuten** je Datei, und nur Formate, die der Browser
+  abspielen kann. Nicht offline, nicht für Besucher eines öffentlichen Links,
+  und in den mobilen Apps nur für die Partitur, mit der die Seite geöffnet
+  wurde.
 
 ### Mobil
 
@@ -802,8 +838,8 @@ nicht.
 - **Über 20 000 Silben gibt es keine Liedtext-Ansicht** – die Engine lässt die
   Liste dann ganz weg, statt sie abzuschneiden.
 - **Die gesungene Strophe folgt den ausgerollten Wiederholungen:** Das n-te
-  Auftreten einer Stelle singt Strophe n. Wo eine Partitur Strophen über
-  Sprünge verteilt, die nicht ausgerollt werden (D.C./D.S., siehe
+  Auftreten einer Stelle singt Strophe n. Wo eine Partitur Strophen über einen
+  Sprung verteilt, der nur als Text dasteht (siehe
   [Bekannte Lücken](#bekannte-lücken)), leuchtet die falsche Strophe.
 - **Stilkosten des Notenbilds:** Jedes Seiten-SVG liegt in einem eigenen
   Dokument (einem Rahmen ohne Quelle), außer Reichweite von Nextclouds rund
@@ -993,7 +1029,7 @@ vom Netz kommt die Seite aus dem Cache.
   vorgemerkten Stand.
 - **Offline fehlt, was einen Server braucht:** Notizen und Stempel setzen
   (vorgemerkte erscheinen im Stand des Vormerkens), Leitung und „Folgt mir“,
-  Aufnahme und Intonation, Übe-Tracks, Vormerken und Setlisten bearbeiten.
+  Aufnahme und Intonation, echte Aufnahmen, Übe-Tracks, Vormerken und Setlisten bearbeiten.
   Wiedergabe, Mixer, Loop, Tempo, Metronom, Anfangston, Transposition, Coach
   und die Darstellungen gehen.
 
@@ -1084,7 +1120,8 @@ klingende Notation), Tonnamen, Liedtext, Zählzeiten, Metronom, Einzähler,
 einen Loop, den Anfangston, das Stimmgerät und die Sing-Wertung.
 
 **Was sie nicht bekommen**, weil es in einem Konto liegt: Notizen und
-Zeichnungen, Aufnahmen, das Übetagebuch, Leitung und „Folgt mir“,
+Zeichnungen, Aufnahmen, echte Aufnahmen neben der Partitur, das Übetagebuch,
+Leitung und „Folgt mir“,
 gespeicherte Loops, Bestwerte der Sing-Wertung, Setlisten, die Offline-Seite
 und „Neu konvertieren“. Übe-Tracks (MP3), die PDF-Datei und Drucken sind für
 Besucher **immer** aus, nicht erst bei „Download verbergen“: Sie schreiben in
@@ -1217,10 +1254,6 @@ Wischen die Partitur, nicht Nextclouds Viewer; der Weg sind dessen Pfeile.
   Tonnamen bleiben, wie sie geschrieben sind. Mit der Engine – lokal, auf dem
   Sidecar, im Browser – können die Noten mitgehen
   ([Darstellungsvarianten](#darstellungsvarianten)).
-- **Kein Stift-/Freihand-Layer.** Notizen sind Text an einem musikalischen Anker.
-  Freie Striche wären eine zweite Datenart, deren Anker ein Pfad statt eines
-  Punktes sein müsste – und die anders als Text ein Neurendern der Partitur
-  nicht übersteht, weil ein Strich an Pixeln hängt und nicht an einem Takt.
 - **Keine Stimmenauszüge, wenn der Sidecar mit MuseScore selbst
   konvertiert.** Dort nimmt „Nur meine Zeile" die übrigen Stimmen optisch
   zurück, und die Seite behält ihr Layout samt der Leerräume, wo die anderen

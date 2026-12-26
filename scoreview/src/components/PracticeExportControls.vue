@@ -102,7 +102,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import AccountMultiple from 'vue-material-design-icons/AccountMultiple.vue'
 import Download from 'vue-material-design-icons/Download.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 export default {
 	name: 'PracticeExportControls',
@@ -251,9 +251,7 @@ export default {
 			return generateUrl('/f/{fileId}', { fileId: file.fileId })
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

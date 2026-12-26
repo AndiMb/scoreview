@@ -82,7 +82,7 @@ class ViewerPreferences {
 	public const KEY_BAR_PINS = 'bar_pins';
 	/** As PINNABLE in src/lib/barGroups.js. */
 	public const BAR_PIN_IDS = [
-		'loop', 'metronome', 'tempo', 'mixer', 'transpose', 'coach', 'recording', 'tuner', 'follower', 'sing', 'practiceLog',
+		'loop', 'metronome', 'tempo', 'mixer', 'transpose', 'coach', 'audioFile', 'recording', 'tuner', 'follower', 'sing', 'practiceLog',
 		'autoScroll', 'myPart', 'noteNames', 'annotations', 'noteText', 'layout', 'appearance',
 		'partChoice', 'rehearsal', 'newSetlist', 'print', 'export', 'offline', 'info',
 	];
@@ -143,7 +143,7 @@ class ViewerPreferences {
 
 	/**
 	 * The display settings: field => [config key, stored default, reader].
-	 * One table for get() and defaults(), so that the default a user without
+	 * One table for get() and store(), so that the default a user without
 	 * a stored value reads and the default a visitor gets cannot drift apart.
 	 * The reader normalises a stored string, the default included - what
 	 * goes out is always one of the known values (see the class comment).
@@ -176,6 +176,7 @@ class ViewerPreferences {
 	}
 
 	/**
+	 * @param ?string $userId null for someone without an account (a public link): the defaults
 	 * @return array{highlightColor: string, highlightMode: string, stereoMyPart: bool, noteTheme: string, noteNames: string, noteNamesMine: bool, layout: string, bandOffered: bool, autoScroll: bool, beatCounts: string, doublePage: string, referencePitch: int, barPins: ?list<string>}
 	 */
 	public function get(?string $userId): array {
@@ -188,18 +189,39 @@ class ViewerPreferences {
 	}
 
 	/**
-	 * The pinned tools, only when they come along (as setDisplay()).
+	 * Stores the settings that come along, normalised, and returns what was
+	 * really stored - the client takes over the result instead of assuming
+	 * its own input was set.
 	 *
-	 * @param ?array<mixed> $barPins
-	 * @return array{barPins?: list<string>}
+	 * A value of null was not sent and stays as it is: a viewer that does not
+	 * know a setting yet (a browser with yesterday's bundle in its cache)
+	 * must not reset it to the default.
+	 *
+	 * @param array<string, mixed> $values by the fields of settings()
+	 * @return array<string, mixed>
 	 */
-	public function setBarPins(string $userId, ?array $barPins): array {
-		if ($barPins === null) {
-			return [];
+	public function store(string $userId, array $values): array {
+		$stored = [];
+		foreach (self::settings() as $field => [$key, , $read]) {
+			$value = $values[$field] ?? null;
+			if ($value === null) {
+				continue;
+			}
+			// Through the reader in its stored form, so what goes in is
+			// exactly what get() would give back.
+			$stored[$field] = $read(self::encode($value));
+			$this->config->setUserValue($userId, Application::APP_ID, $key, self::encode($stored[$field]));
 		}
-		$wert = self::normalizeBarPins($barPins);
-		$this->config->setUserValue($userId, Application::APP_ID, self::KEY_BAR_PINS, json_encode($wert));
-		return ['barPins' => $wert];
+		return $stored;
+	}
+
+	/** A value as it stands in the user config. */
+	private static function encode(mixed $value): string {
+		return match (true) {
+			is_bool($value) => $value ? '1' : '0',
+			is_array($value) => json_encode(self::normalizeBarPins($value), JSON_THROW_ON_ERROR),
+			default => (string)$value,
+		};
 	}
 
 	/**
@@ -231,59 +253,6 @@ class ViewerPreferences {
 	}
 
 	/**
-	 * Tonnamen und Darstellung (H2/H3/H8) - je Wert nur, wenn er mitkommt,
-	 * aus demselben Grund wie setDisplay().
-	 *
-	 * @return array{noteNames?: string, noteNamesMine?: bool, layout?: string, bandOffered?: bool, autoScroll?: bool, beatCounts?: string, doublePage?: string}
-	 */
-	public function setViewing(string $userId, ?string $noteNames, ?bool $noteNamesMine, ?string $layout, ?bool $bandOffered, ?bool $autoScroll = null, ?string $beatCounts = null, ?string $doublePage = null): array {
-		$werte = [];
-		if ($doublePage !== null) {
-			$werte['doublePage'] = self::doublePage($doublePage);
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_DOUBLE_PAGE, $werte['doublePage']);
-		}
-		if ($beatCounts !== null) {
-			$werte['beatCounts'] = self::oneOf($beatCounts, self::BEAT_COUNTS);
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_BEAT_COUNTS, $werte['beatCounts']);
-		}
-		if ($noteNames !== null) {
-			$werte['noteNames'] = self::oneOf($noteNames, self::NOTE_NAME_SYSTEMS);
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_NOTE_NAMES, $werte['noteNames']);
-		}
-		if ($noteNamesMine !== null) {
-			$werte['noteNamesMine'] = $noteNamesMine;
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_NOTE_NAMES_MINE, $noteNamesMine ? '1' : '0');
-		}
-		if ($layout !== null) {
-			$werte['layout'] = self::oneOf($layout, self::LAYOUTS);
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_LAYOUT, $werte['layout']);
-		}
-		if ($bandOffered !== null) {
-			$werte['bandOffered'] = $bandOffered;
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_BAND_OFFERED, $bandOffered ? '1' : '0');
-		}
-		if ($autoScroll !== null) {
-			$werte['autoScroll'] = $autoScroll;
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_AUTO_SCROLL, $autoScroll ? '1' : '0');
-		}
-		return $werte;
-	}
-
-	/**
-	 * The reference pitch, only when it comes along (as setDisplay()).
-	 *
-	 * @return array{referencePitch?: int}
-	 */
-	public function setReferencePitch(string $userId, int|float|string|null $referencePitch): array {
-		if ($referencePitch === null) {
-			return [];
-		}
-		$wert = self::normalizeReferencePitch($referencePitch);
-		$this->config->setUserValue($userId, Application::APP_ID, self::KEY_REFERENCE_PITCH, (string)$wert);
-		return ['referencePitch' => $wert];
-	}
-
-	/**
 	 * Clamped to the range instead of rejected, rounded to whole Hz - like
 	 * the transposition, a value outside only comes by hand (occ) or from
 	 * an old bundle. Not a number at all means the default.
@@ -304,46 +273,6 @@ class ViewerPreferences {
 	public static function oneOf(string $value, array $allowed): string {
 		$value = trim($value);
 		return in_array($value, $allowed, true) ? $value : $allowed[0];
-	}
-
-	/**
-	 * Speichert die normalisierten Werte und gibt zurueck, was tatsaechlich
-	 * gespeichert wurde - der Client uebernimmt das Ergebnis, statt seine
-	 * eigene Eingabe als gesetzt anzunehmen.
-	 *
-	 * @return array{highlightColor: string, highlightMode: string}
-	 */
-	public function set(string $userId, string $highlightColor, string $highlightMode): array {
-		$werte = [
-			'highlightColor' => self::normalizeColor($highlightColor),
-			'highlightMode' => self::normalizeMode($highlightMode),
-		];
-		$this->config->setUserValue($userId, Application::APP_ID, self::KEY_HIGHLIGHT_COLOR, $werte['highlightColor']);
-		$this->config->setUserValue($userId, Application::APP_ID, self::KEY_HIGHLIGHT_MODE, $werte['highlightMode']);
-		return $werte;
-	}
-
-	/**
-	 * Stereobild und Dunkelmodus speichern - je Wert nur, wenn er mitkommt.
-	 *
-	 * Getrennt von set(), weil beide spaeter dazukamen: Ein Viewer, der sie
-	 * noch nicht kennt (ein Browser mit dem Bundle von gestern im Cache),
-	 * schickt sie nicht mit - und darf sie dann auch nicht auf die Vorgabe
-	 * zuruecksetzen.
-	 *
-	 * @return array{stereoMyPart?: bool, noteTheme?: string} was tatsaechlich gespeichert wurde
-	 */
-	public function setDisplay(string $userId, ?bool $stereoMyPart, ?string $noteTheme): array {
-		$werte = [];
-		if ($stereoMyPart !== null) {
-			$werte['stereoMyPart'] = $stereoMyPart;
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_STEREO_MY_PART, $stereoMyPart ? '1' : '0');
-		}
-		if ($noteTheme !== null) {
-			$werte['noteTheme'] = self::normalizeTheme($noteTheme);
-			$this->config->setUserValue($userId, Application::APP_ID, self::KEY_NOTE_THEME, $werte['noteTheme']);
-		}
-		return $werte;
 	}
 
 	/**
@@ -389,7 +318,7 @@ class ViewerPreferences {
 
 	/**
 	 * Speichert nur, was mitkommt - ein Viewer, der ein Feld nicht kennt,
-	 * setzt es so nicht zurueck (wie setDisplay). Sind danach alle Werte
+	 * setzt es so nicht zurueck (wie store()). Sind danach alle Werte
 	 * die Vorgabe, verschwindet der Eintrag, statt je geoeffneter Partitur
 	 * einen leeren anzuhaeufen.
 	 *
@@ -469,16 +398,6 @@ class ViewerPreferences {
 			return null;
 		}
 		return $value;
-	}
-
-	/**
-	 * What someone without stored settings sees - a visitor on a public
-	 * link, a user who never changed anything. The same table as get().
-	 *
-	 * @return array{highlightColor: string, highlightMode: string, stereoMyPart: bool, noteTheme: string, noteNames: string, noteNamesMine: bool, layout: string, bandOffered: bool, autoScroll: bool, beatCounts: string, doublePage: string, referencePitch: int, barPins: ?list<string>}
-	 */
-	public function defaults(): array {
-		return $this->get(null);
 	}
 
 	/** One of DOUBLE_PAGE, otherwise the default (not the first value). */

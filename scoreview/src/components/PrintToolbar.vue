@@ -85,7 +85,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import FilePdfBox from 'vue-material-design-icons/FilePdfBox.vue'
 import Printer from 'vue-material-design-icons/Printer.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 export default {
 	name: 'PrintToolbar',
@@ -205,9 +205,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

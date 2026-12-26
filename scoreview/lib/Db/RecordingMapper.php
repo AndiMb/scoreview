@@ -18,6 +18,9 @@ use OCP\IDBConnection;
  * @extends QBMapper<Recording>
  */
 class RecordingMapper extends QBMapper {
+	use FileRows;
+	use UserRows;
+
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'scoreview_recordings', Recording::class);
 	}
@@ -154,37 +157,5 @@ class RecordingMapper extends QBMapper {
 		$found = $result->fetchOne() !== false;
 		$result->closeCursor();
 		return $found;
-	}
-
-	/**
-	 * @return int Zahl der geloeschten Zeilen
-	 */
-	public function deleteByFileId(int $fileId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		return $qb->executeStatement();
-	}
-
-	/**
-	 * @return int Zahl der geloeschten Zeilen
-	 */
-	public function deleteByUserId(string $userId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
-		return $qb->executeStatement();
-	}
-
-	/**
-	 * @return int[]
-	 */
-	public function findAllFileIds(): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->selectDistinct('file_id')->from($this->getTableName());
-		$result = $qb->executeQuery();
-		$ids = array_map(static fn (array $row) => (int)$row['file_id'], $result->fetchAll());
-		$result->closeCursor();
-		return $ids;
 	}
 }

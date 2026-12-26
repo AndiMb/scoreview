@@ -14,7 +14,11 @@
 		in front of the bar. From the keyboard the bar's own seeking and the
 		loop marks do the same.
 	-->
-	<div ref="root" class="scoreview-lyrics" @pointerup="onPointerUp">
+	<div
+		ref="root"
+		class="scoreview-lyrics"
+		@pointerup="onPointerUp"
+		@pointercancel="dragFrom = null">
 		<!--
 			All parts at once: a row per part and system, and the parts that
 			start a syllable light up together - who sings now, and who comes
@@ -91,7 +95,7 @@
 
 <script>
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { activeSyllable, buildChoirLyrics, buildLyrics, choirActiveSyllables, choirVersesByElid, occurrences, seekTimeFor, systemKeyFor, versesByElid } from '../lib/lyricsLayout.js'
 import { spanInView } from '../lib/scrollPlan.js'
 import { readStored, writeStored } from '../lib/storage.js'
@@ -204,7 +208,9 @@ export default {
 
 		/** Only worth offering where more than one staff has text. */
 		choirPossible() {
-			return this.choirLayout.staves.length > 1
+			// Not via choirLayout: that builds the layout of every part, for
+			// a view most people never open.
+			return new Set(this.syllables?.map((s) => s.staff)).size > 1
 		},
 
 		choirMode() {
@@ -338,6 +344,7 @@ export default {
 			}
 			this.activeId = null
 			this.activeNode = null
+			this.lastStep = null
 			this.clearLit()
 		},
 
@@ -407,6 +414,11 @@ export default {
 				return
 			}
 			const step = findStepIndex(this.timeline.times, this.readTimeMs())
+			// Called every frame; within a step nothing can change.
+			if (step === this.lastStep) {
+				return
+			}
+			this.lastStep = step
 			if (this.choirMode) {
 				this.updateChoirActive(step)
 				return
@@ -472,12 +484,11 @@ export default {
 
 		/** After a manual scroll: is the sung syllable still on screen? */
 		reportVisibility() {
-			const box = this.$el.closest?.('.scoreview-scroll') ?? this.$refs.root
-			if (!box || !this.activeNode) {
+			const rects = this.activeNode ? this.measure(this.activeNode) : null
+			if (!rects) {
 				return
 			}
-			const r = this.activeNode.getBoundingClientRect()
-			const b = box.getBoundingClientRect()
+			const { r, b } = rects
 			this.report(spanInView({ start: r.top, size: r.height, viewStart: b.top, viewSize: b.height }))
 		},
 
@@ -528,9 +539,7 @@ export default {
 			}
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

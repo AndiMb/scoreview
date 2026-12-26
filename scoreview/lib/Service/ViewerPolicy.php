@@ -26,6 +26,10 @@ use OCP\IAppConfig;
  *   its artifacts back as blob URLs. The Files page adds them only when the
  *   fallback can apply at all (Service\ClientFallback); the app's own pages
  *   always, since a worker is part of them.
+ * - `media-src blob:`: a recording played along the notes (E26) is fetched
+ *   once, for the ear and for the comparison with the score, and handed to
+ *   the audio element as a blob URL. An address of its own would not do: the
+ *   mobile page identifies itself by a header, which an element cannot send.
  * - The origin of a SoundFont configured outside the instance, so that
  *   `fetch()` may reach it. Without the setting nothing is widened: the app
  *   serves the SoundFont itself, and `'self'` covers that.
@@ -44,6 +48,7 @@ class ViewerPolicy {
 	 */
 	public function apply(EmptyContentSecurityPolicy $policy, bool $blobWorkers): void {
 		$policy->allowEvalWasm(true);
+		$policy->addAllowedMediaDomain('blob:');
 		if ($blobWorkers) {
 			// 'self' is listed even where the default policy has it already:
 			// merged policies are unions, so it costs nothing, and a policy

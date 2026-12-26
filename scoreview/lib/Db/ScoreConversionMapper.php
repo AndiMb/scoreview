@@ -13,6 +13,8 @@ use OCP\IDBConnection;
  * @extends QBMapper<ScoreConversion>
  */
 class ScoreConversionMapper extends QBMapper {
+	use FileRows;
+
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'scoreview_conversions', ScoreConversion::class);
 	}
@@ -47,20 +49,6 @@ class ScoreConversionMapper extends QBMapper {
 			array_push($found, ...$this->findEntities($qb));
 		}
 		return $found;
-	}
-
-	/**
-	 * Alle fileIds mit einem Cache-Eintrag - fuer den Aufraeum-Job.
-	 *
-	 * @return int[]
-	 */
-	public function findAllFileIds(): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->selectDistinct('file_id')->from($this->getTableName());
-		$result = $qb->executeQuery();
-		$ids = array_map(static fn (array $row) => (int)$row['file_id'], $result->fetchAll());
-		$result->closeCursor();
-		return $ids;
 	}
 
 	/**
@@ -112,15 +100,7 @@ class ScoreConversionMapper extends QBMapper {
 	 * @return ScoreConversion[]
 	 */
 	public function findReadyWithoutPageCount(int $afterId, int $limit): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('*')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('status', $qb->createNamedParameter(ScoreConversion::STATUS_READY)))
-			->andWhere($qb->expr()->isNull('page_count'))
-			->andWhere($qb->expr()->gt('id', $qb->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
-			->orderBy('id', 'ASC')
-			->setMaxResults($limit);
-		return $this->findEntities($qb);
+		return $this->findReadyWithNull('page_count', $afterId, $limit);
 	}
 
 	/**
@@ -130,11 +110,18 @@ class ScoreConversionMapper extends QBMapper {
 	 * @return ScoreConversion[]
 	 */
 	public function findReadyWithoutSearchText(int $afterId, int $limit): array {
+		return $this->findReadyWithNull('search_text', $afterId, $limit);
+	}
+
+	/**
+	 * @return ScoreConversion[]
+	 */
+	private function findReadyWithNull(string $column, int $afterId, int $limit): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('status', $qb->createNamedParameter(ScoreConversion::STATUS_READY)))
-			->andWhere($qb->expr()->isNull('search_text'))
+			->andWhere($qb->expr()->isNull($column))
 			->andWhere($qb->expr()->gt('id', $qb->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)))
 			->orderBy('id', 'ASC')
 			->setMaxResults($limit);

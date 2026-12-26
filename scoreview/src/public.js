@@ -8,15 +8,12 @@
 // here - the bundle stays small enough to load on every share page.
 import { generateUrl } from '@nextcloud/router'
 import { getSharingToken } from '@nextcloud/sharing/public'
-import { translate } from './l10n.js'
+import { t } from './l10n.js'
 import { publicFrameUrl } from './lib/publicFrame.js'
 import { scoreFrameWrapper } from './lib/scoreFrameWrapper.js'
 import { registerScoreFileAction, registerScoreHandler } from './scoreHandler.js'
 
 import './publicPath.js'
-
-// Single-argument wrapper, the call pattern tools/l10n.mjs looks for.
-const t = (text, vars) => translate('scoreview', text, vars)
 
 // `allow` hands the page below the microphone (recording, intonation, follow):
 // a frame may only use what its parent page allows (AddFeaturePolicyListener)

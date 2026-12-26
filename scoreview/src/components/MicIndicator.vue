@@ -19,7 +19,7 @@
 
 <script>
 import MicrophoneOff from 'vue-material-design-icons/MicrophoneOff.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 export default {
 	name: 'MicIndicator',
@@ -53,9 +53,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

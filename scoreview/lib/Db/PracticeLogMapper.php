@@ -17,11 +17,18 @@ use OCP\IDBConnection;
  * is "add to it", which an entity would turn into read, change, write.
  */
 class PracticeLogMapper {
+	use FileRows;
+	use UserRows;
+
 	private const TABLE = 'scoreview_practice_log';
 
 	public function __construct(
 		private IDBConnection $db,
 	) {
+	}
+
+	public function getTableName(): string {
+		return self::TABLE;
 	}
 
 	/**
@@ -137,32 +144,6 @@ class PracticeLogMapper {
 		$days = array_map(static fn (array $row) => (string)$row['day'], $result->fetchAll());
 		$result->closeCursor();
 		return $days;
-	}
-
-	/**
-	 * @return int[]
-	 */
-	public function findAllFileIds(): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->selectDistinct('file_id')->from(self::TABLE);
-		$result = $qb->executeQuery();
-		$ids = array_map(static fn (array $row) => (int)$row['file_id'], $result->fetchAll());
-		$result->closeCursor();
-		return $ids;
-	}
-
-	public function deleteByFileId(int $fileId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete(self::TABLE)
-			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		return $qb->executeStatement();
-	}
-
-	public function deleteByUserId(string $userId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete(self::TABLE)
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
-		return $qb->executeStatement();
 	}
 
 	/**

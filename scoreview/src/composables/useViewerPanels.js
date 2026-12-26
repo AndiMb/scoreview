@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
  * The cards over the score, by the id of the bar tool that opens them
  * (lib/barGroups.js PINNABLE, kind 'panel').
  */
-export const PANELS = Object.freeze(['mixer', 'partChoice', 'annotations', 'rehearsal', 'recording', 'tuner', 'practiceLog', 'sing'])
+export const PANELS = Object.freeze(['mixer', 'partChoice', 'annotations', 'rehearsal', 'audioFile', 'recording', 'tuner', 'practiceLog', 'sing'])
 
 /**
  * Which cards over the score are open - one place the viewer reads, instead

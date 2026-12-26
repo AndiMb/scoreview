@@ -257,6 +257,14 @@ describe('useSingScore', () => {
 		expect(sing.lastRun.value.saving).toBe(false)
 	})
 
+	it('ends when the microphone is switched off from elsewhere', async () => {
+		const { sing, intonation } = setup()
+		await sing.start()
+		intonation.live.value = false
+		await new Promise((resolve) => setTimeout(resolve, 0))
+		expect(sing.active.value).toBe(false)
+	})
+
 	it('stops the intonation it started, and only that', async () => {
 		const { sing, intonation } = setup()
 		await sing.start()

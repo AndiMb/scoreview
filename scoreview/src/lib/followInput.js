@@ -75,7 +75,6 @@ export function systemSlices(measuresTimeline, durationMs) {
  *
  * @param {object} score
  * @param {Array<{onMs:number, offMs:number, pitch:number, channel:number}>} score.notes parsed MIDI notes
- * @param {Array<{timeMs:number}>} [score.markers] parsed MIDI markers (rehearsal marks)
  * @param {Array<{channel:number, partId:?string, name:string}>} score.mixerChannels lib/mixerLayout.js
  * @param {Array<object>} score.metaParts meta.json parts
  * @param {{events: Array<{elid:number, timeMs:number}>, elements: object}} score.measuresTimeline measures.json
@@ -83,7 +82,7 @@ export function systemSlices(measuresTimeline, durationMs) {
  * @param {?(string|number)} [score.myPartId] the singer's part ("my part"), a starting guess for lib/voicePitch.js
  * @return {{notes: object[], parts: object[], options: object}}
  */
-export function followReferenceInput({ notes, markers = [], mixerChannels, metaParts, measuresTimeline, durationMs, myPartId = null }) {
+export function followReferenceInput({ notes, mixerChannels, metaParts, measuresTimeline, durationMs, myPartId = null }) {
 	const bars = barOccurrences(measuresTimeline)
 	const total = Math.max(durationMs, bars.at(-1)?.timeMs ?? 0)
 	return {
@@ -91,9 +90,7 @@ export function followReferenceInput({ notes, markers = [], mixerChannels, metaP
 		parts: followParts(mixerChannels, metaParts ?? []),
 		options: {
 			durationMs: total,
-			markersMs: markers.map((m) => m.timeMs),
 			measureStartsMs: bars.map((b) => b.timeMs),
-			measureIds: bars.map((b) => b.measure),
 			systemStartsMs: systemSlices(measuresTimeline, total).map((x) => x.fromMs),
 			voicePart: myPartId === null || myPartId === undefined ? null : String(myPartId),
 		},

@@ -255,7 +255,7 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ScoreDrawings from './ScoreDrawings.vue'
 import ScoreStamps from './ScoreStamps.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { afterPaint } from '../lib/afterPaint.js'
 import { placeCountLabels } from '../lib/countLayout.js'
 import { formatCents } from '../lib/intonation.js'
@@ -838,8 +838,11 @@ export default {
 
 		// The live mark belongs to the page the cursor is on (see
 		// applyLiveNoteMarks); it moves when the cursor turns the page.
-		onCursorPage() {
+		onCursorPage(here) {
 			this.applyLiveNoteMarks()
+			if (!here && this.farAway) {
+				this.unload()
+			}
 		},
 
 		spellings() {
@@ -896,6 +899,10 @@ export default {
 		// data(). They live as long as the component, not the loaded page.
 		this.frame = null
 		this.svgRoot = null
+		// Beyond the unload margin. The observer reports only the crossing,
+		// and unload() declines while the page loads or holds the cursor -
+		// both ask again through this.
+		this.farAway = false
 	},
 
 	mounted() {
@@ -922,7 +929,8 @@ export default {
 		this.loadObserver.observe(this.$refs.root)
 
 		this.unloadObserver = new IntersectionObserver((entries) => {
-			if (entries.every((e) => !e.isIntersecting)) {
+			this.farAway = !entries.at(-1).isIntersecting
+			if (this.farAway) {
 				this.unload()
 			}
 		}, { root: this.scrollRoot(), rootMargin: `${UNLOAD_MARGIN_PX}px` })
@@ -1148,9 +1156,7 @@ export default {
 			return marker.voices.length ? this.t('Note for {voices}', { voices: marker.voices.join(', ') }) : this.t('Note')
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * Loads the page SVG (lazily, see the IntersectionObserver in
@@ -1179,7 +1185,9 @@ export default {
 					// Sanitizing was one long stretch; a tap or a frame goes
 					// first before the page is put in.
 					await yieldToMain()
-					if (!this.svgRoot) {
+					// Scrolled past meanwhile (a fling through the score):
+					// the way back starts the load again.
+					if (!this.svgRoot || (this.farAway && !this.onCursorPage)) {
 						return
 					}
 				}

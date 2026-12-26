@@ -43,23 +43,3 @@ export function coachMix({ channels, myChannels, othersLevel = DEFAULT_OTHERS_LE
 	}
 	return { volumes, pans, programs: progs }
 }
-
-/**
- * Welche Programme beim Ausschalten zurueckgesetzt werden muessen: genau die,
- * die Coach veraendert hat. So bleibt eine Instrumentenwahl, die jemand
- * WAEHREND Coach fuer eine andere Stimme im Mixer getroffen hat, erhalten.
- *
- * @param {Map<number, ?number>} before Programme vor dem Einschalten
- * @param {Map<number, ?number>} coach Programme unter Coach
- * @return {Map<number, number>} channel -> wiederherzustellendes Programm
- */
-export function programsToRestore(before, coach) {
-	const restore = new Map()
-	for (const [channel, program] of coach) {
-		const old = before.get(channel)
-		if (program === COACH_PROGRAM && old !== undefined && old !== null && old !== COACH_PROGRAM) {
-			restore.set(channel, old)
-		}
-	}
-	return restore
-}

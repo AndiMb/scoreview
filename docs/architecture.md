@@ -151,6 +151,7 @@ Route mit `#[DirectTokenOrSession]` antwortet mit diesem Header 401
 | `GET\|POST\|PATCH\|DELETE /api/scores/{fileId}/follow`, `POST …/follow/join` | „Folgt mir“: Zustand lesen (alle mit Dateizugriff), Sitzung führen (Leitung), für Push anmelden ([E10](#e10-folgt-mir--ein-zustand-mit-zählern-abgefragt-oder-gepusht)) | ja |
 | `POST /api/scores/{fileId}/follow/move` | Die Sitzung zum nächsten Stück mitnehmen (Leitung, E10) | ja |
 | `GET /api/scores/{fileId}/follow/companion?target=` | Begleit-Token für das Stück, zu dem eine Sitzung umgezogen ist ([S1](#s1-begleit-token-sind-an-zweck-datei-und-direct-editing-token-gebunden)) | **nur** Direct-Editing-Token |
+| `GET /api/scores/{fileId}/audio`, `GET …/audio/{audioId}` | Tondateien im Ordner der Partitur, zum Abspielen entlang der Noten ([E26](#e26-echte-aufnahmen-folgen-den-noten-abgeglichen-im-browser)); kein Begleit-Token | ja |
 | `GET\|POST /api/scores/{fileId}/recordings`, `GET\|DELETE …/recordings/{id}` | Eigene Aufnahmen – nur die eigenen, fremde antworten 404; die Liste trägt zusätzlich, was Leitungen für Stimmen freigegeben haben (`shared`), und nur das lässt sich auch abspielen ([E21](#e21-aufnahmen-der-leitung-für-stimmen)) | ja |
 | `PUT /api/scores/{fileId}/recordings/{id}` | Eine eigene Aufnahme für Stimmen freigeben (nur Leitungen) oder die Freigabe zurücknehmen (immer) ([E21](#e21-aufnahmen-der-leitung-für-stimmen)) | ja |
 | `GET\|POST /api/scores/{fileId}/practice-log` | Das eigene Übetagebuch der Partitur lesen, gezählte Sekunden melden ([E20](#e20-übetagebuch-ohne-bestenliste)) | ja |
@@ -636,7 +637,7 @@ einer eigenen Komponente. `ScoreViewer.vue` bekommt nur die Verdrahtung.
 | PDF-Datei neben der Partitur (1.18, E16) | `svgToPdf.js`, `pdfWriter.js` | – | `PrintApp.vue`, `PrintToolbar.vue` |
 | Zwei Seiten nebeneinander (1.18) | `spreadLayout.js`, `pagingPlan.js` (`nextRowScrollTop`) | `useZoom`, `usePaging`, `useViewerPreferences` | `LayoutControls.vue`, Gitter in `ScoreViewer.vue` |
 | „Folgt mir“ ([E10](#e10-folgt-mir--ein-zustand-mit-zählern-abgefragt-oder-gepusht)) | `followState.js`, `leaderQueue.js`, `followPlayback.js` | `useFollowSession` | `FollowBadge.vue`, `LeaderPanel.vue` |
-| Setliste ([E11](#e11-die-setliste-als-markdown-datei)) | `setlistNav.js`, `setlistEdit.js`, `soundFontCache.js` | `useSetlist` | `SetlistBar.vue`, `SetlistEditor.vue` |
+| Setliste ([E11](#e11-die-setliste-als-markdown-datei)) | `setlistNav.js`, `setlistEdit.js`, `pieceTurn.js`, `soundFontCache.js` | `useSetlist`, `usePieceTurn` | `SetlistBar.vue`, `SetlistEditor.vue` |
 | Mikrofon, Aufnahme, Intonation | `micAccess.js`, `resample.js`, `wavCodec.js`, `recordingAlign.js`, `pitchDetect.js`, `intonation.js`, `rhythm.js`, `waitMode.js` | `useMicrophone`, `useRecorder`, `useIntonation`, `useWaitMode` | `MicIndicator.vue`, `RecordingPanel.vue` |
 | Sing-Wertung ([E24](#e24-sing-wertung-nur-für-sich)) | `singScore.js`, `singLane.js`, `rhythm.js` (`createLevelStream`) | `useSingScore`, `useIntonation` (`onScoreFrames`) | `SingPanel.vue`, `SingLane.vue` |
 | Schalter der Verwaltung | `featureFlags.js` | – | – |
@@ -660,6 +661,16 @@ zweiter Tastenlistener am `document`. Der Bildschirm bleibt wach, solange
 gespielt wird, der Aufführungsmodus an ist, man selbst leitet oder einer
 Leitung folgt – ein gelöstes Gerät nimmt keine Sprünge an und darf dunkel
 werden; der Bildschirm ist der größte Verbraucher von allen.
+
+**Vom letzten System zum nächsten Stück mit derselben Geste.** Ein Pedal kennt
+nur „weiter“. Steht eine Setliste offen und lässt sich nicht mehr blättern,
+bietet der Schritt das nächste Stück an, und erst der nächste nimmt es
+(`lib/pieceTurn.js`, `usePieceTurn`) – ein Wechsel nimmt die Seite vom Pult, und
+wer sich um eine Zeile verzählt, soll die letzte nicht verlieren. Ein zweiter
+Schritt binnen 600 ms zählt nicht: Pedale prellen, gehaltene Tasten wiederholen.
+Dafür sagt das Blättern jeder Ansicht, ob es etwas bewegt hat
+(`ScoreStage.activeView()`). Das Angebot erscheint auch, wenn die Wiedergabe das
+Ende erreicht; von selbst wechselt oder spielt nichts.
 
 **Studierbuchstaben in der Navigation.** Die Takteingabe nimmt „47“, „C“ und
 die Form der Taktanzeige „C+3“ an, damit sich eine abgelesene Angabe
@@ -777,7 +788,7 @@ nach Systemen geblättert.
 **Liedtext-Ansicht.** Nur der Text der eigenen Stimme – ohne gewählte Stimme
 der der obersten Notenzeile mit Text –, die Strophen untereinander, ein Block
 je System. Text darf umbrechen, Noten nicht. Welche Strophe klingt, sagt die
-ausgerollte Wiederholung ([M7](#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht)):
+ausgerollte Wiederholung ([M7](#m7-wiederholungen-und-sprünge-rollen-sich-aus)):
 Das n-te Auftreten einer `elid` im Timing singt Strophe n, gibt es weniger
 Strophen, bleibt es bei der letzten. Die gesungene Silbe leuchtet über eine
 Klasse am Knoten, nicht über eine Vue-Eigenschaft; ein Tipp auf ein Wort
@@ -1422,7 +1433,7 @@ Ausweis ist der Token des Links im Header `X-ScoreView-Share`, geprüft in
 ## Entwurfsentscheidungen
 
 Diese Entscheidungen tragen den Aufbau. Sie sind im Code an vielen Stellen als
-`E1`…`E25` referenziert und sollten nicht ohne erneute Bewertung revidiert
+`E1`…`E26` referenziert und sollten nicht ohne erneute Bewertung revidiert
 werden.
 
 ### E1: MIDI statt MP3 als Audioartefakt
@@ -1452,7 +1463,7 @@ gibt **keinen Reflow** – „bildschirmfüllend" ist eine Skalierung, kein Umbr
 Der Cursor ist ein Overlay über bekannten Koordinaten
 ([M4](#m4-koordinaten-passen-mit-faktor-12-auf-das-svg)) statt eines
 Renderer-internen Zustands, und Wiederholungen lösen sich strukturell auf
-([M7](#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht)).
+([M7](#m7-wiederholungen-und-sprünge-rollen-sich-aus)).
 
 Die beiden Darstellungen für das Handy halten sich daran: Das Systemband
 schneidet Systeme aus dem Seitenbild aus, statt sie neu zu setzen, und die
@@ -1556,7 +1567,7 @@ die Seitennummer voran (`svgSanitizer.js`).
 Auch die Formatgrundlagen halten: Element 0 der fünfseitigen Partitur liegt bei
 `y=2148` ([M4](#m4-koordinaten-passen-mit-faktor-12-auf-das-svg)), `repeat-test`
 zeigt vier doppelte `elid`
-([M7](#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht)), der weiße
+([M7](#m7-wiederholungen-und-sprünge-rollen-sich-aus)), der weiße
 Hintergrundpfad ist vorhanden (M9), `metadata.tracks` führt die Stimmen samt
 Metronomspur (M6). In `meta.json` ist `parts[].instrumentName` lokal *gefüllt*
 und beim Sidecar `null` – ein Unterschied, den der Viewer nicht liest.
@@ -1974,6 +1985,7 @@ Wegen eine Angabe für Menschen, kein `if`.
 
 **Woher die Gleichheit der Artefakte kommt.** Nicht aus Sorgfalt, sondern aus
 der Bauart: Es ist dieselbe Engine in derselben Aufrufreihenfolge, und die
+Engine-Aufrufe stehen einmal in `converter/lib/engineRun.mjs`, die
 Umformung in die Cache-Form macht `converter/lib/artifacts.mjs` – dasselbe
 Modul, das auch der Node-Weg benutzt. Nachgemessen an `repeat-test.mscz`:
 `timing.json`, `measures.json` und `meta.json` sind Byte für Byte identisch zu
@@ -3286,6 +3298,58 @@ Leitung und „Folgt mir“, gespeicherte Loops, Sing-Bestwerte, Setlisten im
 geteilten Ordner, die Offline-Seite, File-Drop-Freigaben. Auch als reine
 Mitleser folgen Besucher keiner Leitung: „Folgt mir“ gibt es nur mit Konto.
 
+### E26: Echte Aufnahmen folgen den Noten, abgeglichen im Browser
+
+Eine Tondatei – Konzertmitschnitt, CD-Titel, Probenaufnahme – soll statt des
+Synthesizers erklingen, und Cursor, Loop und Taktsprung sollen wie gewohnt
+gehen.
+
+**Woher die Dateien kommen.** Aus dem Ordner der Partitur
+(`Service\ScoreAudioService`): Wer den Mitschnitt neben die Noten legt, meint
+diese Noten. Kein Hochladen, keine Auswahl, keine Tabelle – die Datei bleibt
+eine Datei in Files, mit deren Rechten; eine Freigabe ohne „Herunterladen“
+wird nicht angeboten. Die eigenen Aufnahmen aus dem Viewer (`Recording`)
+sind etwas anderes: Sie sind beim Aufnehmen schon auf die Partitur gelegt.
+
+**Zeitquelle statt Sonderweg.** `lib/audioClock.js` erfüllt die Schnittstelle
+von `player.js` und `silentClock.js` über einem Audio-Element und der
+Zuordnung aus `lib/audioMap.js`; was nicht Zeit ist, reicht sie an die
+Zeitquelle darunter durch, die solange ruht. Kein anderer Teil des Viewers
+fragt, ob gerade eine Aufnahme läuft – außer dem Glätter der Anzeige, der über
+`getRate()` das wechselnde Tempo erfährt. Das Element statt eines
+`AudioBufferSourceNode`, weil nur es langsamer spielt, ohne tiefer zu
+klingen. Eine Stelle, die der Aufnahme fehlt, hält die Wiedergabe an.
+
+**Der Abgleich** (`lib/audioAlign.js`, in `workers/audioAlignWorker.js`)
+vergleicht Chroma, also welche Tonklassen klingen, und sucht den billigsten
+Weg durch Aufnahme und Partitur (Dynamic Time Warping). Nicht der Folger des
+Mikrofons (`lib/steadyFollower.js`): Der kennt nur, was schon klang, und
+braucht einen Tipp; hier liegt alles vor. Drei Festlegungen, jede an
+Probenaufnahmen gemessen:
+
+- **Der Tonhöhenverlauf wird für die ganze Aufnahme auf einmal bestimmt.**
+  In drei der fünf gemessenen Aufnahmen sank der Chor um 80 bis 120 Cent. Eine
+  mitlaufende Schätzung blieb bei einer davon bei −27 Cent stehen, und die
+  letzten 60 s galten als fehlend.
+- **Auslassen ist erlaubt, kostet aber**, und zwar an Taktgrenzen: Kaum ein
+  Chor singt jede Wiederholung. Ungenutzter Klang kostet ein wenig – ganz
+  umsonst endete der Weg an der ersten Stelle, die schlecht passt.
+- **Unsicher heißt Warnung, nicht Ablehnung.** Richtige Paare lagen bei einer
+  mittleren Ähnlichkeit von 0,79 bis 0,88, falsche bei 0,65 bis 0,75.
+  Unter 0,70 lehnt der Viewer ab, unter 0,77 warnt er.
+
+**Das Ergebnis liegt im Gerät** (`lib/audioSyncCache.js`), nicht auf dem
+Server: Es ist jederzeit neu zu berechnen, und so gibt es nichts zu
+migrieren, aufzuräumen oder zu fälschen. Preis: Jedes Gerät rechnet einmal.
+
+**Zugriff.** Zwei lesende Routen. Das Direct-Editing-Token einer Partitur
+reicht für die Tondateien in deren Ordner, wie für die Partituren dort
+(`score-candidates`); ein Begleit-Token nicht
+([S1](#s1-begleit-token-sind-an-zweck-datei-und-direct-editing-token-gebunden)),
+ein Freigabe-Token auch nicht. Die CSP erlaubt dafür `media-src blob:`
+(`Service\ViewerPolicy`): Ein Audio-Element kann den Token-Kopf nicht senden,
+also holt der Viewer die Datei selbst.
+
 ## Formatgrundlagen
 
 Eigenschaften des MuseScore-Exports, auf denen die Umsetzung aufbaut. Alle gegen
@@ -3399,7 +3463,7 @@ gebauten Partitur (Flöte und Klavier mit Akkordsymbolen, Kontrabass):
   dabei genau eine Gruppe je Stimme herauskommt, gilt die Zuordnung; sonst
   bleibt, sichtbar falsch statt stumm falsch, der Index.
 
-### M7: Wiederholungen rollen sich aus, D.C./D.S./Coda nicht
+### M7: Wiederholungen und Sprünge rollen sich aus
 
 Bei einer Wiederholung erscheint dasselbe `elid` mit mehreren `position`-Werten.
 Für den Overlay-Cursor ist das der **Normalfall**, kein Sonderfall: Derselbe
@@ -3414,13 +3478,19 @@ Ticks/Viertel = 24 Viertel). Zwischen MIDI und Timing gibt es damit **kein
 Interpolations- oder Rundungsrisiko** – beide Exporte laufen durch denselben
 internen Wiedergabe-Ablauf.
 
-**Bekannte Lücke:** D.C./D.S./Coda-Sprünge werden nicht in zusätzliche Events
-aufgelöst – jedenfalls nicht mit handgeschriebenem MusicXML als Eingabe.
-MuseScore übernimmt ein von Hand gesetztes `<sound dacapo="yes"/>` beim Import
-nicht als Wiedergabe-Sprung. Ob eine in der MuseScore-GUI angelegte
-Jump/Marker-Struktur ausgerollt wird, ist ungeprüft. Der Cursor-Code darf sich
-deshalb **nicht auf lückenlose `elid`-Abdeckung verlassen**; siehe
-[Grenzwerte](limits.de.md#bekannte-lücken).
+**D.C., D.S. und Coda ebenso**, wenn sie als Sprung in der Partitur stehen
+(`<Jump>` und `<Marker>` im MSCX, wie MuseScore sie aus der Palette
+„Wiederholungen & Sprünge“ setzt). Gemessen an zwei sechstaktigen Partituren:
+„D.C. al Fine“ mit Fine in Takt 3 ergibt die Takte 1–6, 1–3, „D.S. al Coda“ mit
+Segno in Takt 2 ergibt 1–5, 2–3, 6. Die Engine und MuseScore selbst
+(`--score-media`) liefern dieselbe Folge, `measures.json` und MIDI stimmen
+überein, und im Viewer läuft die Taktanzeige den Weg mit.
+
+**Nur Text springt nicht.** Eine Anweisung, die als freier Text in der Partitur
+steht, ist keine – und so kommt ein MusicXML-Import mit
+`<sound dacapo="yes"/>` an (`repeat-test`): Die Worte stehen da, gespielt wird
+durch. Der Cursor-Code darf sich deshalb **nicht auf lückenlose
+`elid`-Abdeckung verlassen**; siehe [Grenzwerte](limits.de.md#bekannte-lücken).
 
 ### M8: `metadata` trägt Tempo und Titel, `tracks` ist aber nicht garantiert
 
@@ -3595,7 +3665,7 @@ Engine `lyricSyllables`
 selbst auf dem Sidecar gibt es die Liedtext-Ansicht nicht
 ([E15](#e15-fähigkeiten-statt-weg)). Das Timing rollt die Wiederholung
 korrekt aus (28 Ereignisse = 3 × 8 + 4,
-[M7](#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht)); daraus folgt, welche
+[M7](#m7-wiederholungen-und-sprünge-rollen-sich-aus)); daraus folgt, welche
 Strophe bei welchem Durchgang klingt.
 
 **Die Notenköpfe im SVG stehen in derselben Reihenfolge wie
@@ -3649,7 +3719,7 @@ Form):
 SVG-Einheiten der zugehörigen `page-N.svg`-`viewBox`.
 
 Ein `elid` kann in `events` mehrfach auftreten
-([M7](#m7-wiederholungen-rollen-sich-aus-dcdscoda-nicht)). Ein einzelnes `elid`
+([M7](#m7-wiederholungen-und-sprünge-rollen-sich-aus)). Ein einzelnes `elid`
 in `elements` deckt alle Vorkommen ab, weil es exakt eine
 Notenkopf-/Takt-Position auf der Seite beschreibt – unabhängig davon, wie oft sie
 beim Abspielen durchlaufen wird.

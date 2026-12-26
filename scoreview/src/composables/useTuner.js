@@ -1,5 +1,5 @@
 import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { createGeneration } from '../lib/generation.js'
 import { A4_HZ } from '../lib/intonation.js'
 import { nearest, smooth } from '../lib/tuner.js'
@@ -20,8 +20,6 @@ const SHOW_MIN_INTERVAL_MS = 80
 
 /** Silence this long clears the reading - a tuner that keeps showing the last note lies. */
 const SILENCE_AFTER_MS = 300
-
-const t = (text) => translate('scoreview', text)
 
 /**
  * The tuner (B3): the sounding pitch from the microphone, as the nearest

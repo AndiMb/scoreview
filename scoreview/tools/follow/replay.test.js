@@ -79,51 +79,41 @@ describe('feature chain on synthetic sound', () => {
 	})
 })
 
-describe('score follower on synthetic cases (regression net, not proof)', () => {
+describe('follower on synthetic cases (regression net, not proof)', () => {
 	// Each case renders and follows 40-80 s of sound: a few seconds per test.
 	const slow = 30000
 
 	it('shows the rows the displayed time is in, as the viewer does, without a leap on a straight run', () => {
-		const { replay, steady } = followCase(syntheticCase('straight'), { anchored: true, turns: 'display' })
+		const { replay, steady } = followCase(syntheticCase('straight'))
 		expect(steady.jumps).toEqual([])
 		const slices = replay.map((f) => f.slice)
 		expect(slices.every((s, i) => i === 0 || s >= slices[i - 1])).toBe(true)
 		expect(slices.at(-1)).toBeGreaterThan(slices[0])
 	}, slow)
 
-	it('follows partial ensembles from an anchor: tenor alone, piano with soprano, bass alone (F24)', () => {
-		const { metrics } = followCase(syntheticCase('partial'), { anchored: true })
+	it('follows partial ensembles: tenor alone, piano with soprano, bass alone (F24)', () => {
+		const { metrics } = followCase(syntheticCase('partial'))
 		expect(metrics.a1WithinOneBar).toBeGreaterThan(0.95)
 	}, slow)
 
 	it('follows an a-cappella choir that sinks by 70 cents and skips the piano interlude', () => {
-		const { metrics, replay } = followCase(syntheticCase('acappellaDrift'), { anchored: true })
+		const { metrics, replay } = followCase(syntheticCase('acappellaDrift'))
 		expect(metrics.a1WithinOneBar).toBeGreaterThan(0.95)
 		expect(replay.at(-1).tuningCents).toBeLessThan(-60)
 	}, slow)
 
-	it('finds the place from cold within seconds, turns in time and never wrongly', () => {
-		const { metrics, replay } = followCase(syntheticCase('tempo'))
-		expect(replay.find((r) => r.phase === 'following').atMs).toBeLessThan(8000)
+	it('follows a changing tempo and never turns wrongly', () => {
+		const { metrics } = followCase(syntheticCase('tempo'))
+		expect(metrics.a1WithinOneBar).toBeGreaterThan(0.95)
 		expect(metrics.a2WrongJumps).toBe(0)
 		expect(metrics.a2WrongTurns).toBe(0)
-		expect(metrics.leadShortfalls).toBe(0)
 	}, slow)
 
-	it('starts an ensemble a semitone flat (R8: baroque pitch)', () => {
-		const { metrics } = followCase(syntheticCase('lowPitch'))
-		expect(metrics.a1WithinOneBar).toBeGreaterThan(0.9)
-		expect(metrics.a2WrongJumps).toBe(0)
-	}, slow)
-
-	it('rehearsal: speech, jumps, a repeated passage - no wrong jump or turn, an offer where it is ambiguous', () => {
-		const { metrics, replay } = followCase(syntheticCase('rehearsal'))
+	it('rehearsal: speech and restarts elsewhere, each tapped - no wrong turn, none while nobody sings', () => {
+		const { metrics } = followCase(syntheticCase('rehearsal'), { anchorRuns: true })
+		expect(metrics.a1WithinOneBar).toBeGreaterThan(0.95)
 		expect(metrics.a2WrongJumps).toBe(0)
 		expect(metrics.a2WrongTurns).toBe(0)
 		expect(metrics.a6TurnsWhileSilent).toBe(0)
-		// The restart in section C is found within four bars.
-		expect(metrics.a3Refind.at(-1).bars).toBeLessThanOrEqual(4)
-		// A' sounds exactly like A: lost with an offer, not a jump.
-		expect(replay.some((r) => r.phase === 'lost')).toBe(true)
 	}, slow)
 })

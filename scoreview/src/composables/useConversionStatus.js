@@ -2,7 +2,7 @@ import axios from '@nextcloud/axios'
 import { showWarning } from '@nextcloud/dialogs'
 import { generateUrl } from '@nextcloud/router'
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { nextStatusDelay } from '../lib/conversionPoll.js'
 import { isShareRefusal, shareRefusalText } from '../lib/shareRefusals.js'
 import { useClientConversion } from './useClientConversion.js'
@@ -40,8 +40,6 @@ const POLL_DEADLINE_MS = 1_860_000
  */
 const VARIANT_POLL_MS = 1500
 const VARIANT_DEADLINE_MS = 180_000
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /**
  * Wartet darauf, dass der Server die Partitur konvertiert hat, und übersetzt
@@ -417,7 +415,10 @@ export function useConversionStatus({ fileId, onReady }) {
 	// aber eine vergessene Zeile dort liesse sonst einen Poll-Strang offen. Doppelt
 	// aufgerufen schadet der Abbau nicht.
 	if (getCurrentScope()) {
-		onScopeDispose(stop)
+		onScopeDispose(() => {
+			stop()
+			client.release()
+		})
 	}
 
 	if (typeof document !== 'undefined') {

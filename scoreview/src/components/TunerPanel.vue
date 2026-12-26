@@ -60,7 +60,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import MicrophoneIcon from 'vue-material-design-icons/Microphone.vue'
 import MicrophoneOff from 'vue-material-design-icons/MicrophoneOff.vue'
 import TunerNeedle from './TunerNeedle.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { classify, formatCents } from '../lib/intonation.js'
 import { nameOf } from '../lib/noteNames.js'
 import { normalizeReferencePitch, REFERENCE_PITCH_MAX, REFERENCE_PITCH_MIN } from '../lib/referencePitch.js'
@@ -168,9 +168,7 @@ export default {
 			this.$emit('update:referenceHz', normalizeReferencePitch(this.referenceHz + delta))
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

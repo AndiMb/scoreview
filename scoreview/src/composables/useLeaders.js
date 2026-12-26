@@ -1,7 +1,7 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { ref } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { candidateQuery, normalizeLeaders } from '../lib/leaders.js'
 import { serverError } from '../lib/serverError.js'
 
@@ -23,7 +23,6 @@ import { serverError } from '../lib/serverError.js'
  * @return {object}
  */
 export function useLeaders({ fileId, enabled = () => true }) {
-	const t = (text) => translate('scoreview', text)
 	const leaders = ref([])
 	const isLeader = ref(false)
 	const error = ref('')

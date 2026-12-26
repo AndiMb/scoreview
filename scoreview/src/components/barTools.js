@@ -20,6 +20,7 @@ import MessageTextOutline from 'vue-material-design-icons/MessageTextOutline.vue
 import Metronome from 'vue-material-design-icons/Metronome.vue'
 import Microphone from 'vue-material-design-icons/Microphone.vue'
 import MicrophoneVariant from 'vue-material-design-icons/MicrophoneVariant.vue'
+import MusicBoxOutline from 'vue-material-design-icons/MusicBoxOutline.vue'
 import NotebookOutline from 'vue-material-design-icons/NotebookOutline.vue'
 import Palette from 'vue-material-design-icons/Palette.vue'
 import Piano from 'vue-material-design-icons/Piano.vue'
@@ -30,10 +31,7 @@ import SineWave from 'vue-material-design-icons/SineWave.vue'
 import Speedometer from 'vue-material-design-icons/Speedometer.vue'
 import SwapVertical from 'vue-material-design-icons/SwapVertical.vue'
 import TuneVertical from 'vue-material-design-icons/TuneVertical.vue'
-import { translate } from '../l10n.js'
-
-// Called when a name is shown, not at import: the language is known by then.
-const t = (text) => translate('scoreview', text)
+import { t } from '../l10n.js'
 
 export const TOOL_ICONS = Object.freeze({
 	loop: Repeat,
@@ -42,6 +40,7 @@ export const TOOL_ICONS = Object.freeze({
 	mixer: TuneVertical,
 	transpose: SwapVertical,
 	coach: Piano,
+	audioFile: MusicBoxOutline,
 	recording: Microphone,
 	tuner: SineWave,
 	follower: EarHearing,
@@ -70,6 +69,7 @@ const TOOL_LABELS = Object.freeze({
 	mixer: () => t('Mixer'),
 	transpose: () => t('Transpose'),
 	coach: () => t('Coach'),
+	audioFile: () => t('Play a real recording'),
 	recording: () => t('Recording and intonation'),
 	tuner: () => t('Tuner'),
 	follower: () => t('Turn pages by listening'),

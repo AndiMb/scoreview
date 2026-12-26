@@ -122,6 +122,10 @@ return [
 		['name' => 'recording#update', 'url' => '/api/scores/{fileId}/recordings/{id}', 'verb' => 'PUT', 'requirements' => ['fileId' => '\d+', 'id' => '\d+']],
 		['name' => 'recording#destroy', 'url' => '/api/scores/{fileId}/recordings/{id}', 'verb' => 'DELETE', 'requirements' => ['fileId' => '\d+', 'id' => '\d+']],
 
+		// Audio files beside the score, to play along the notes (E26).
+		['name' => 'scoreAudio#index', 'url' => '/api/scores/{fileId}/audio', 'verb' => 'GET', 'requirements' => ['fileId' => '\d+']],
+		['name' => 'scoreAudio#show', 'url' => '/api/scores/{fileId}/audio/{audioId}', 'verb' => 'GET', 'requirements' => ['fileId' => '\d+', 'audioId' => '\d+']],
+
 		// Setlisten (E, Controller\SetlistController). Eine Setliste ist eine
 		// eigene Datei `*.setlist.md` in Files (V3) - die Routen lesen und
 		// schreiben sie, `/api/scores/{fileId}/…` fragen von der offenen

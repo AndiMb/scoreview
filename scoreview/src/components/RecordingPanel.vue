@@ -1,22 +1,6 @@
 <template>
 	<div class="scoreview-practice">
-		<!--
-			Mikrofon nicht verfuegbar (E8): erkannt am Fehler, nicht am
-			Geraet. In der WebView der Android-App lehnt getUserMedia heute
-			immer ab - dort fuehrt der Knopf in den Browser, wo alles geht.
-		-->
-		<NcNoteCard v-if="micError" :type="micError.kind === 'blocked' ? 'warning' : 'error'">
-			<p>{{ micErrorText }}</p>
-			<p v-if="micError.kind === 'blocked'">
-				<a
-					class="scoreview-practice-open"
-					:href="browserUrl"
-					target="_blank"
-					rel="noopener noreferrer">
-					{{ t('Open in browser') }}
-				</a>
-			</p>
-		</NcNoteCard>
+		<MicErrorCard v-if="micError" :error="micError" :browserUrl="browserUrl" />
 
 		<section v-if="recordingEnabled" class="scoreview-practice-section">
 			<h4>{{ t('Own recordings') }}</h4>
@@ -165,14 +149,7 @@
 			-->
 			<fieldset v-if="sharingRecording" class="scoreview-practice-share">
 				<legend>{{ t('Share this recording with voices') }}</legend>
-				<NcCheckboxRadioSwitch
-					v-for="part in parts"
-					:key="part.id"
-					:modelValue="shareIds.includes(String(part.id))"
-					type="checkbox"
-					@update:modelValue="toggleShareId(part)">
-					{{ part.name }}
-				</NcCheckboxRadioSwitch>
+				<PartChoice v-model="shareIds" :parts="parts" />
 				<p class="scoreview-practice-hint">
 					{{ t('Singers of these voices can listen to it along with the score. It still counts towards your storage, and you can take it back at any time.') }}
 				</p>
@@ -378,8 +355,11 @@ import Play from 'vue-material-design-icons/Play.vue'
 import RecordRec from 'vue-material-design-icons/RecordRec.vue'
 import StopIcon from 'vue-material-design-icons/Stop.vue'
 import Waveform from 'vue-material-design-icons/Waveform.vue'
-import { translate } from '../l10n.js'
+import MicErrorCard from './MicErrorCard.vue'
+import PartChoice from './PartChoice.vue'
+import { t } from '../l10n.js'
 import { formatCents } from '../lib/intonation.js'
+import { targetPartsOf } from '../lib/partChoice.js'
 import { formatDuration } from '../lib/viewerFormat.js'
 
 /** Der Ausschnitt der Kurve: ±100 Cent, darueber wird am Rand gekappt. */
@@ -393,6 +373,8 @@ export default {
 	name: 'RecordingPanel',
 
 	components: {
+		MicErrorCard,
+		PartChoice,
 		AccountMusic,
 		Close,
 		Delete,
@@ -497,24 +479,10 @@ export default {
 				: this.t('Onsets on average {ms} ms early.', { ms: -r })
 		},
 
-		micErrorText() {
-			switch (this.micError?.kind) {
-				case 'blocked':
-					return this.t('The microphone is not available here. In the Nextcloud app it cannot be used; in a browser it may have been blocked for this site.')
-				case 'noDevice':
-					return this.t('No microphone was found.')
-				case 'busy':
-					return this.t('The microphone is being used by another application.')
-				default:
-					return this.t('The microphone could not be started.')
-			}
-		},
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		toggleSharing(rec) {
 			if (this.sharingId === rec.id) {
@@ -525,18 +493,8 @@ export default {
 			this.shareIds = (rec.sharedParts ?? []).map((p) => String(p.id))
 		},
 
-		toggleShareId(part) {
-			const id = String(part.id)
-			this.shareIds = this.shareIds.includes(id)
-				? this.shareIds.filter((x) => x !== id)
-				: [...this.shareIds, id]
-		},
-
 		confirmSharing() {
-			const targetParts = this.parts
-				.filter((part) => this.shareIds.includes(String(part.id)))
-				.map((part) => ({ id: String(part.id), name: part.name }))
-			this.$emit('share', { recording: this.sharingRecording, targetParts })
+			this.$emit('share', { recording: this.sharingRecording, targetParts: targetPartsOf(this.parts, this.shareIds) })
 			this.sharingId = null
 		},
 
@@ -628,11 +586,6 @@ export default {
 .scoreview-practice-error {
 	margin: 0;
 	color: var(--color-error-text, #c62828);
-}
-
-.scoreview-practice-open {
-	font-weight: bold;
-	text-decoration: underline;
 }
 
 .scoreview-recordings,

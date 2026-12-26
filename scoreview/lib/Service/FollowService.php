@@ -244,7 +244,9 @@ class FollowService {
 	 * @throws FollowException NOT_LEADER, NO_SESSION, OTHER_LEADER, INVALID, CONFLICT
 	 */
 	public function change(Node $node, string $actor, array $changes): array {
-		$this->requireLeader($node, $actor, $this->mapper->findByFileId($node->getId()));
+		$fileId = $node->getId();
+		$row = $this->mapper->findByFileId($fileId);
+		$this->requireLeader($node, $actor, $row);
 		$position = isset($changes['position'])
 			? $this->position((int)($changes['position']['measure'] ?? 0), $changes['position']['mark'] ?? null)
 			: null;
@@ -263,10 +265,13 @@ class FollowService {
 			}
 		}
 		$playback = isset($changes['playback']) ? $this->playback($changes['playback']) : null;
-		$fileId = $node->getId();
 
 		for ($attempt = 0; $attempt < self::ATTEMPTS; $attempt++) {
-			$row = $this->mapper->findByFileId($fileId);
+			// The first attempt goes with the row just read: a change in
+			// between fails the version check below like any other.
+			if ($attempt > 0) {
+				$row = $this->mapper->findByFileId($fileId);
+			}
 			if ($row === null || $this->expired($row)) {
 				throw new FollowException(FollowException::NO_SESSION);
 			}

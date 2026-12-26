@@ -37,6 +37,28 @@
 		<NcNoteCard v-if="setlistNav.error" type="error" class="scoreview-hint">
 			{{ setlistNav.error }}
 		</NcNoteCard>
+		<!--
+			The way on to another piece, offered at its last line (or first,
+			backwards). Outside the score as well: a piece that failed to
+			convert is left the same way.
+		-->
+		<div v-if="pieceTurn.label !== null" class="scoreview-piece-turn" data-piece-turn>
+			<span role="status">{{ pieceTurn.direction > 0
+				? t('Turn once more for the next piece: {title}', { title: pieceTurn.label })
+				: t('Turn back once more for the previous piece: {title}', { title: pieceTurn.label }) }}</span>
+			<NcButton variant="primary" @click="pieceTurn.take()">
+				{{ pieceTurn.direction > 0 ? t('Next piece') : t('Previous piece') }}
+			</NcButton>
+			<NcButton
+				variant="tertiary"
+				:aria-label="t('Dismiss')"
+				:title="t('Dismiss')"
+				@click="pieceTurn.clear()">
+				<template #icon>
+					<Close :size="20" />
+				</template>
+			</NcButton>
+		</div>
 		<div
 			v-if="conversion.state === 'converting' || conversion.state === 'loading' || conversion.state === 'error'"
 			class="scoreview-status-host">
@@ -151,6 +173,8 @@
 				<ScoreStage
 					ref="stage"
 					:viewerWidth="viewerWidth"
+					@wheel.passive="pieceTurn.clear()"
+					@pointerdown.passive="pieceTurn.clear()"
 					@cursorVisible="layoutCursorShown = $event" />
 				<!--
 					The singing lane (E24): under the score as a band, or over it
@@ -195,6 +219,7 @@ import ViewerPanels from './ViewerPanels.vue'
 import { forward } from '../composables/forward.js'
 import { createNextPiecePrep } from '../composables/nextPiecePrep.js'
 import { useAnnotations } from '../composables/useAnnotations.js'
+import { useAudioFile } from '../composables/useAudioFile.js'
 import { useAutoScroll } from '../composables/useAutoScroll.js'
 import { useBandZoom } from '../composables/useBandZoom.js'
 import { useBarLayout } from '../composables/useBarLayout.js'
@@ -214,6 +239,7 @@ import { useMyPartSound } from '../composables/useMyPartSound.js'
 import { useOffline } from '../composables/useOffline.js'
 import { usePaging } from '../composables/usePaging.js'
 import { usePerformanceMode } from '../composables/usePerformanceMode.js'
+import { usePieceTurn } from '../composables/usePieceTurn.js'
 import { usePlayback } from '../composables/usePlayback.js'
 import { usePracticeExport } from '../composables/usePracticeExport.js'
 import { usePracticeLog } from '../composables/usePracticeLog.js'
@@ -235,9 +261,8 @@ import { useViewportWidth } from '../composables/useViewportWidth.js'
 import { useWaitMode } from '../composables/useWaitMode.js'
 import { useWakeLock } from '../composables/useWakeLock.js'
 import { useZoom } from '../composables/useZoom.js'
-import nodeText from '../directives/nodeText.js'
 import { readInitialState } from '../initialState.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { accountScope } from '../lib/accountScope.js'
 import { canOpenPrint } from '../lib/barGroups.js'
 import { createBriefTone } from '../lib/briefTone.js'
@@ -264,7 +289,10 @@ import { VIEWER_CONTEXT } from './viewerContext.js'
 const DEFAULT_TEMPO_BPM = 120
 
 // What the keys move while there is no score on screen (activeView()).
-const NO_VIEW = Object.freeze({ reveal: () => {}, next: () => {}, previous: () => {} })
+// `true`: a step while the piece still loads is no step past its end.
+const NO_VIEW = Object.freeze({ reveal: () => {}, next: () => true, previous: () => true })
+// A piece that failed is all edge: the pedal leads on to the next one.
+const FAILED_VIEW = Object.freeze({ reveal: () => {}, next: () => false, previous: () => false })
 // Navigations that set where the singing starts while the microphone
 // follower listens: the singer's own choice of a place.
 const FOLLOWER_ANCHORS = new Set(['noteClick', 'measure', 'mark', 'seek', 'annotationJump'])
@@ -282,8 +310,6 @@ const FOLLOWER_ANCHORS = new Set(['noteClick', 'measure', 'mark', 'seek', 'annot
 const SingLane = defineAsyncComponent(() => import(/* webpackChunkName: "panel-sing" */ './SingLane.vue'))
 export default {
 	name: 'ScoreViewer',
-
-	directives: { nodeText },
 
 	components: {
 		FollowBadge,
@@ -585,36 +611,47 @@ export default {
 		// Die Mikrofonstrecke (docs/architecture.md, Abschnitt Mikrofon) - eine fuer Aufnahme, Intonation und
 		// spaeter das Mitverfolgen, am AudioContext der Wiedergabe.
 		const microphone = useMicrophone({ audioContext: playback.getAudioContext, holdAudio: playback.holdAudio })
+		// What a sound is compared with: the parsed MIDI and the measures.
+		const comparisonInput = async () => {
+			// Without sound nobody has loaded the MIDI yet.
+			if (!scoreFacts.parsed.value && session.midiUrl.value) {
+				await scoreFacts.ensureMidi(session.midiUrl.value, true)
+			}
+			const parsed = scoreFacts.parsed.value
+			if (!parsed || !measuresTimeline.value) {
+				return null
+			}
+			return followReferenceInput({
+				notes: parsed.notes,
+				mixerChannels: playback.mixerChannels.value.map((c) => ({ ...c })),
+				metaParts: scoreMeta.value?.parts ?? [],
+				measuresTimeline: measuresTimeline.value,
+				durationMs: durationMs.value,
+				myPartId: myPart.myPartId.value,
+			})
+		}
 		// Automatic page turning from the microphone, behind the
-		// administration's switch. Needs the parsed MIDI and the measures;
-		// the display hangs on it like on a leader's time ("Follow me").
+		// administration's switch. The display hangs on it like on a
+		// leader's time ("Follow me").
 		const scoreFollower = useScoreFollower({
 			microphone,
-			input: async () => {
-				// Without sound nobody has loaded the MIDI yet.
-				if (!scoreFacts.parsed.value && session.midiUrl.value) {
-					await scoreFacts.ensureMidi(session.midiUrl.value, true)
-				}
-				const parsed = scoreFacts.parsed.value
-				if (!parsed || !measuresTimeline.value) {
-					return null
-				}
-				return followReferenceInput({
-					notes: parsed.notes,
-					markers: parsed.markers,
-					mixerChannels: playback.mixerChannels.value.map((c) => ({ ...c })),
-					metaParts: scoreMeta.value?.parts ?? [],
-					measuresTimeline: measuresTimeline.value,
-					durationMs: durationMs.value,
-					myPartId: myPart.myPartId.value,
-				})
-			},
+			input: comparisonInput,
 			followTime: (getter) => {
 				playback.followTime(getter)
 				if (getter) {
 					session.wakeTimeDisplay()
 				}
 			},
+		})
+		// A real recording as the time source (E26).
+		const audioFileReady = computed(() => clock.value !== null && !playback.soundFontLoading.value)
+		const audioFile = useAudioFile({
+			fileId: () => activeFileId.value,
+			clock,
+			ready: () => audioFileReady.value,
+			scoreEtag: () => currentEtag.value,
+			input: comparisonInput,
+			tempoFactor: () => playback.tempo.value,
 		})
 		// Another piece is another reference - the singer switches on again there.
 		watch(activeFileId, () => scoreFollower.stop())
@@ -624,7 +661,7 @@ export default {
 			phase: scoreFollower.phase.value,
 			held: scoreFollower.held.value,
 			busy: scoreFollower.busy.value,
-		}, (text) => translate('scoreview', text)))
+		}, t))
 
 		// The switches of the bar by tool id (lib/barGroups.js PINNABLE,
 		// kind 'switch'). Welche Stimme "meine" ist, setzt die Stimmwahl
@@ -813,6 +850,17 @@ export default {
 			if (setlist.active.value && !setlist.entries.value.some((e) => String(e.fileId) === String(neu))) {
 				setlist.close()
 			}
+		})
+
+		// The pedal leads on from the last line to the next piece of the list.
+		const pieceTurn = usePieceTurn({
+			setlist: () => ({ entries: setlist.entries.value, index: setlist.index.value, position: setlist.position.value }),
+			permitted: () => setlist.active.value && performance.can('nextPiece'),
+			isPlaying: () => playback.isPlaying.value,
+			positionMs: () => clock.value?.getCurrentTimeMs() ?? 0,
+			durationMs: () => durationMs.value,
+			next: setlist.next,
+			previous: setlist.previous,
 		})
 
 		/**
@@ -1179,8 +1227,6 @@ export default {
 		})
 
 		// --- Shared with the bar ------------------------------------------
-		// The single-argument wrapper the l10n extraction looks for.
-		const t = (text, vars) => translate('scoreview', text, vars)
 		// What more than one part of the viewer needs: the keys, the lyrics
 		// view and the bar (ViewerBar.vue) start the same loop and print the
 		// same way.
@@ -1312,6 +1358,7 @@ export default {
 			autoScroller: reactive(autoScroll),
 			paging: reactive(paging),
 			sing,
+			audioFile: reactive(audioFile),
 		}
 		const scoreFactsKeys = computed(() => scoreFacts.facts.value?.keys ?? [])
 		const elidKeys = computed(() => keyByElid(timeline.value, scoreFacts.facts.value?.keys ?? [], measuresTimeline.value, durationMs.value))
@@ -1337,6 +1384,11 @@ export default {
 				showNoteText,
 				singActive: singScore.active,
 				followerActive: scoreFollower.active,
+				audioFileActive: computed(() => audioFile.active.value !== null),
+				audioFileReady,
+				// A further piece of the mobile page has a companion token
+				// only, which does not reach the files beside it (S1).
+				canPlayFiles: computed(() => !standalonePage || String(activeFileId.value) === String(props.fileid)),
 				loopFocus,
 				setlistTitle,
 				followNavigation: noteNavigation.call,
@@ -1374,17 +1426,16 @@ export default {
 			scoreFollower: reactive(scoreFollower),
 			followerStatus,
 			mediaSession,
+			pieceTurn: reactive(pieceTurn),
 			// The viewer's own state, derived values and actions.
 			root,
 			scroll,
 			focusMyPart,
-			showNoteText,
 			staffMappingOk,
 			staffMappingReports,
 			activeFileId,
 			standalonePage,
 			setlistTitle,
-			loopFocus,
 			toggleLoopByUser,
 			openPrintPage,
 			leaderMovedTo,
@@ -1562,13 +1613,7 @@ export default {
 	methods: {
 		// --- Werkzeuge der Leiste (E23) ----------------------------------
 
-		// Einzelargument-Wrapper um @nextcloud/l10n translate() (siehe
-		// tools/l10n.mjs zur Extraktion) - hier statt auf Modulebene definiert,
-		// damit t() dort ausgewertet wird, wo der Text gebraucht wird
-		// (Template/computed), nicht einmalig beim Modulimport.
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * Beim Einschalten des Aufführungsmodus alles schliessen, was dort
@@ -1686,13 +1731,20 @@ export default {
 				zoomOut: () => this.display.activeZoom.zoomOut(),
 				zoomWidth: () => this.display.activeZoom.fit(),
 				// Im Systemband blaettert das Pedal ein System weiter (H8).
-				pageDown: () => this.activeView().next(),
-				pageUp: () => this.activeView().previous(),
+				// At the last line it leads on to the next piece (lib/pieceTurn.js).
+				pageDown: () => this.pieceTurn.step(1, () => this.activeView().next()),
+				pageUp: () => this.pieceTurn.step(-1, () => this.activeView().previous()),
+				nextPiece: () => this.setlistNav.next(),
+				previousPiece: () => this.setlistNav.previous(),
 				// Diese Tasten scrollen nativ weiter. Gemeldet wird nur, DASS
 				// gescrollt wird - der Browser meldet für Tastatur-Scrollen
 				// keine Geste, und ohne diesen Hinweis führte die App der
 				// Wiedergabe sofort wieder nach (siehe useAutoScroll.js).
-				scroll: () => this.autoScroller.noteManualScroll(),
+				scroll: () => {
+					this.pieceTurn.clear()
+					this.autoScroller.noteManualScroll()
+				},
+
 				print: () => this.openPrintPage(),
 				blocked: () => {},
 			}
@@ -1741,10 +1793,10 @@ export default {
 		 * position, one step on and back. Before the score is there - still
 		 * converting, or an error - nothing moves.
 		 *
-		 * @return {{reveal: () => void, next: () => void, previous: () => void}}
+		 * @return {{reveal: () => void, next: () => boolean, previous: () => boolean}}
 		 */
 		activeView() {
-			return this.$refs.stage?.activeView() ?? NO_VIEW
+			return this.$refs.stage?.activeView() ?? (this.conversion.state === 'error' ? FAILED_VIEW : NO_VIEW)
 		},
 
 		/** To the playing position, whatever the layout - the button and the switch. */
@@ -1774,6 +1826,8 @@ export default {
 	flex-direction: column;
 	overflow: hidden;
 	box-sizing: border-box;
+	/* For .scoreview-piece-turn. */
+	position: relative;
 	background: var(--color-main-background);
 	/* No browser pinch zoom anywhere in the viewer, not only over the pages
 	 * (see .scoreview-pages): iOS Safari ignores user-scalable=no, and a pinch
@@ -1813,18 +1867,6 @@ export default {
 @media (pointer: coarse) {
 	.scoreview-viewer {
 		--default-clickable-area: 44px;
-	}
-
-	/* Range-Regler (Seek/Tempo/Zoom) haben keine eigene NcButton-Variable -
-	   der Daumen wird hier direkt vergroessert. */
-	.scoreview-viewer input[type="range"]::-webkit-slider-thumb {
-		width: 24px;
-		height: 24px;
-	}
-
-	.scoreview-viewer input[type="range"]::-moz-range-thumb {
-		width: 24px;
-		height: 24px;
 	}
 }
 
@@ -1914,6 +1956,30 @@ export default {
 .scoreview-follower-status--quiet {
 	font-size: 0.9em;
 	opacity: 0.7;
+}
+
+/* Above the follower's status, which stays readable underneath. */
+.scoreview-piece-turn {
+	position: absolute;
+	bottom: 64px;
+	inset-inline-start: 50%;
+	transform: translateX(-50%);
+	z-index: 16;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: max-content;
+	max-width: min(94%, 40em);
+	padding: 8px 8px 8px 16px;
+	border-radius: var(--border-radius-element, 16px);
+	background: var(--color-main-background);
+	color: var(--color-main-text);
+	box-shadow: 0 0 8px var(--color-box-shadow);
+	font-size: 1.1em;
+}
+
+.scoreview-piece-turn .button-vue {
+	flex: 0 0 auto;
 }
 
 .scoreview-follow-moved {

@@ -23,7 +23,10 @@
 // of a phrase is the conductor's call; only "too short" is reported.
 
 import { centsOff, foldOctave } from './intonation.js'
+import { lowerBound, median } from './numeric.js'
 import { CLARITY_THRESHOLD } from './pitchDetect.js'
+
+const timeOf = (frame) => frame.scoreMs
 
 /**
  * Delay of the detected onset behind the real one, in real ms. Measured with
@@ -358,7 +361,7 @@ export function findOnset(frames, note, prev, options = {}) {
 	}
 	const others = prev ? prev.pitches : []
 	const state = (f) => frameState(f, note.pitch, others, clarityThreshold)
-	const first = lowerBound(frames, fromMs)
+	const first = lowerBound(frames, fromMs, timeOf)
 	for (let i = Math.max(1, first); i < frames.length && frames[i].scoreMs <= toMs; i++) {
 		let run = true
 		for (let j = 0; j < RUN_FRAMES; j++) {
@@ -417,7 +420,7 @@ export function findRelease(frames, note, next, onset, options = {}) {
 		return null
 	}
 	const state = (f) => frameState(f, note.pitch, [], clarityThreshold)
-	let i = onset?.index ?? lowerBound(frames, note.onMs)
+	let i = onset?.index ?? lowerBound(frames, note.onMs, timeOf)
 	while (i < frames.length && frames[i].scoreMs < note.offMs && state(frames[i]) !== 'match') {
 		i++
 	}
@@ -474,12 +477,7 @@ export function medianOnsetMs(rhythm) {
 	const values = rhythm
 		.map((r) => r.onset?.devMs)
 		.filter((v) => Number.isFinite(v))
-		.sort((a, b) => a - b)
-	if (values.length === 0) {
-		return null
-	}
-	const mid = Math.floor(values.length / 2)
-	return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2
+	return values.length === 0 ? null : median(values)
 }
 
 /**
@@ -520,18 +518,4 @@ function chordIndex(chords, onMs) {
 		}
 	}
 	return -1
-}
-
-function lowerBound(frames, scoreMs) {
-	let lo = 0
-	let hi = frames.length
-	while (lo < hi) {
-		const mid = (lo + hi) >> 1
-		if (frames[mid].scoreMs < scoreMs) {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	return lo
 }

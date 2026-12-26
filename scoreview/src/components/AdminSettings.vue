@@ -171,7 +171,7 @@
 						:label="field.label"
 						:placeholder="String(field.limit.default)"
 						:helperText="t('Allowed: {min}–{max}. Default: {default}.', { min: field.limit.min, max: field.limit.max, default: field.limit.default })"
-						@update:modelValue="(value) => setRecordingLimit(field.key, value)" />
+						@update:modelValue="(value) => setNumber(field.key, value, field.limit.default)" />
 				</template>
 				<NcCheckboxRadioSwitch v-model="form.featureIntonation" type="switch" class="scoreview-field">
 					{{ t('Intonation feedback while singing, and the tuner') }}
@@ -209,7 +209,7 @@
 					:label="t('Maximum size of one practice track (MB)')"
 					:placeholder="String(practiceLimit.default)"
 					:helperText="t('Allowed: {min}–{max}. Default: {default}.', { min: practiceLimit.min, max: practiceLimit.max, default: practiceLimit.default })"
-					@update:modelValue="setPracticeLimit" />
+					@update:modelValue="(value) => setNumber('practiceTrackMaxMb', value, practiceLimit.default)" />
 				<NcTextField
 					:modelValue="String(form.pdfMaxMb)"
 					type="number"
@@ -217,7 +217,7 @@
 					:label="t('Maximum size of one PDF file (MB)')"
 					:placeholder="String(pdfLimit.default)"
 					:helperText="t('Allowed: {min}–{max}. Default: {default}.', { min: pdfLimit.min, max: pdfLimit.max, default: pdfLimit.default })"
-					@update:modelValue="setPdfLimit" />
+					@update:modelValue="(value) => setNumber('pdfMaxMb', value, pdfLimit.default)" />
 				<NcCheckboxRadioSwitch v-model="form.featureOffline" type="switch" class="scoreview-field">
 					{{ t('Offline page (scores and setlists saved in the browser)') }}
 				</NcCheckboxRadioSwitch>
@@ -250,7 +250,7 @@
 					:label="t('New conversions per share link and hour')"
 					:placeholder="String(publicShareLimit.default)"
 					:helperText="t('Allowed: {min}–{max}. Default: {default}.', { min: publicShareLimit.min, max: publicShareLimit.max, default: publicShareLimit.default })"
-					@update:modelValue="setPublicShareLimit" />
+					@update:modelValue="(value) => setNumber('publicShareConversionsPerHour', value, publicShareLimit.default)" />
 
 				<div class="scoreview-actions">
 					<NcButton variant="primary" type="submit" :disabled="saving">
@@ -331,7 +331,7 @@ import ContentSave from 'vue-material-design-icons/ContentSave.vue'
 import Refresh from 'vue-material-design-icons/Refresh.vue'
 import Stethoscope from 'vue-material-design-icons/Stethoscope.vue'
 import { readInitialState } from '../initialState.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { healthLines } from '../lib/adminDiagnostics.js'
 import { serverError } from '../lib/serverError.js'
 
@@ -514,26 +514,11 @@ export default {
 		 *
 		 * @param {string} key
 		 * @param {string} value
+		 * @param {number} fallback
 		 */
-		setRecordingLimit(key, value) {
-			const zahl = Number.parseInt(value, 10)
-			const field = this.recordingLimitFields.find((f) => f.key === key)
-			this.form[key] = Number.isFinite(zahl) ? zahl : field.limit.default
-		},
-
-		setPracticeLimit(value) {
-			const zahl = Number.parseInt(value, 10)
-			this.form.practiceTrackMaxMb = Number.isFinite(zahl) ? zahl : this.practiceLimit.default
-		},
-
-		setPdfLimit(value) {
+		setNumber(key, value, fallback) {
 			const number = Number.parseInt(value, 10)
-			this.form.pdfMaxMb = Number.isFinite(number) ? number : this.pdfLimit.default
-		},
-
-		setPublicShareLimit(value) {
-			const number = Number.parseInt(value, 10)
-			this.form.publicShareConversionsPerHour = Number.isFinite(number) ? number : this.publicShareLimit.default
+			this.form[key] = Number.isFinite(number) ? number : fallback
 		},
 
 		async save() {
@@ -608,12 +593,6 @@ export default {
 			}
 		},
 	},
-}
-
-// Einzelargument-Wrapper um @nextcloud/l10n translate(), wie in den anderen
-// Komponenten - haelt das Extraktionsmuster von tools/l10n.mjs gueltig.
-function t(text, vars) {
-	return translate('scoreview', text, vars)
 }
 </script>
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\ScoreView\Db;
 
+use OCA\ScoreView\Service\TargetParts;
 use OCP\AppFramework\Db\Entity;
 use OCP\DB\Types;
 
@@ -135,27 +136,12 @@ class Annotation extends Entity implements \JsonSerializable {
 			'kind' => $this->kind ?? self::KIND_TEXT,
 			'stamp' => $this->stamp,
 			'endMeasure' => $this->endMeasure,
-			'targetParts' => $this->decodedTargetParts(),
+			'targetParts' => TargetParts::decode($this->targetParts),
 			// Beim Anlegen festgehalten, nicht bei jeder Anzeige neu
 			// geprueft: Eine abberufene Leitung behaelt ihre Hinweise.
 			'byLeader' => (bool)$this->byLeader,
 			'createdAt' => $this->createdAt?->format(\DateTimeInterface::ATOM),
 			'updatedAt' => $this->updatedAt?->format(\DateTimeInterface::ATOM),
 		];
-	}
-
-	/**
-	 * Die Zielstimmen als Liste. Eine unlesbare Spalte wird zur leeren Liste
-	 * statt zum Fehler: Die Notiz bleibt dann "ohne Stimme" sichtbar,
-	 * statt die ganze Notizliste der Partitur mitzureissen.
-	 *
-	 * @return list<array{id: string, name: string}>
-	 */
-	private function decodedTargetParts(): array {
-		if ($this->targetParts === null || $this->targetParts === '') {
-			return [];
-		}
-		$decoded = json_decode($this->targetParts, true);
-		return is_array($decoded) ? array_values($decoded) : [];
 	}
 }

@@ -47,6 +47,11 @@ describe('systemCrops', () => {
 describe('cropIndexAt', () => {
 	const crops = systemCrops([page1, { ...page1, page: 2 }])
 
+	it('counts in the frames shown, not in all systems, while only the loop is shown', () => {
+		const shown = crops.slice(2)
+		expect(cropIndexAt(shown, 2, 4300)).toBe(1)
+	})
+
 	it('findet den Ausschnitt der Stelle', () => {
 		expect(cropIndexAt(crops, 1, 2300)).toBe(0)
 		expect(cropIndexAt(crops, 2, 4300)).toBe(3)

@@ -63,8 +63,8 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { translate } from '../l10n.js'
-import { VIEWER_CONTEXT } from './viewerContext.js'
+import { t } from '../l10n.js'
+import { contextComputed, VIEWER_CONTEXT } from './viewerContext.js'
 
 /**
  * The cards above the score (#67, from ScoreViewer.vue): the sound loading
@@ -95,21 +95,7 @@ export default {
 	},
 
 	computed: {
-		playback() {
-			return this.ctx.playback
-		},
-
-		variant() {
-			return this.ctx.variant
-		},
-
-		prefs() {
-			return this.ctx.prefs
-		},
-
-		display() {
-			return this.ctx.display
-		},
+		...contextComputed(['playback', 'variant', 'prefs', 'display']),
 
 		/**
 		 * Auf Handybreite einmal das Systemband anbieten (D9) - und ebenso,
@@ -123,10 +109,7 @@ export default {
 	},
 
 	methods: {
-		// Single-argument wrapper, the call pattern tools/l10n.mjs looks for.
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/** @param {boolean} accepted */
 		answerBandOffer(accepted) {

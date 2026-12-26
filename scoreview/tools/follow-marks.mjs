@@ -47,9 +47,6 @@ const started = Date.now()
 const score = loadScore(scoreDir)
 const reference = buildFollowReference(score.notes, score.parts, {
 	durationMs: score.durationMs,
-	markersMs: score.markersMs,
-	measureStartsMs: score.measureStartsMs,
-	systemStartsMs: score.systemStartsMs,
 })
 const audio = loadAudio(audioFile)
 const fromMs = Number(option('--from') ?? 0) * 1000

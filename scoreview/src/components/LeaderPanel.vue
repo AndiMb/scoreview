@@ -204,7 +204,7 @@ import CrosshairsGps from 'vue-material-design-icons/CrosshairsGps.vue'
 import MusicNote from 'vue-material-design-icons/MusicNote.vue'
 import Repeat from 'vue-material-design-icons/Repeat.vue'
 import StopCircle from 'vue-material-design-icons/StopCircle.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { candidateQuery } from '../lib/leaders.js'
 
 /**
@@ -271,9 +271,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * Die Zusaetze hinter dem Namen als EIN Text: Zwei Elemente

@@ -64,7 +64,7 @@ class ViewerPreferencesTest extends TestCase {
 	];
 
 	public function testTheDefaultsAreTheDocumentedOnes(): void {
-		$this->assertSame(self::DEFAULTS, (new ViewerPreferences($this->createMock(IConfig::class)))->defaults());
+		$this->assertSame(self::DEFAULTS, (new ViewerPreferences($this->createMock(IConfig::class)))->get(null));
 	}
 
 	/**
@@ -78,7 +78,7 @@ class ViewerPreferencesTest extends TestCase {
 			->willReturnCallback(fn (string $userId, string $app, string $key, string $default) => $default);
 		$preferences = new ViewerPreferences($config);
 
-		$this->assertSame($preferences->defaults(), $preferences->get('anna'));
+		$this->assertSame($preferences->get(null), $preferences->get('anna'));
 	}
 
 	public function testSpeichertNormalisiertUndAntwortetMitDemGespeicherten(): void {
@@ -96,7 +96,7 @@ class ViewerPreferencesTest extends TestCase {
 
 		$this->assertSame(
 			['highlightColor' => '#00ff00', 'highlightMode' => ViewerPreferences::MODE_BAR],
-			$preferences->set('anna', '#00FF00', 'bar'),
+			$preferences->store('anna', ['highlightColor' => '#00FF00', 'highlightMode' => 'bar']),
 		);
 	}
 	// --- Stereobild und Dunkelmodus ----------------------------------------
@@ -130,8 +130,8 @@ class ViewerPreferencesTest extends TestCase {
 	 */
 	public function testStereobildIstVoreingestelltAus(): void {
 		$preferences = new ViewerPreferences($this->createMock(IConfig::class));
-		$this->assertFalse($preferences->defaults()['stereoMyPart']);
-		$this->assertSame('auto', $preferences->defaults()['noteTheme']);
+		$this->assertFalse($preferences->get(null)['stereoMyPart']);
+		$this->assertSame('auto', $preferences->get(null)['noteTheme']);
 	}
 
 	public function testSpeichertNurMitgeschickteAnzeigewerte(): void {
@@ -140,7 +140,7 @@ class ViewerPreferencesTest extends TestCase {
 			->with('anna', Application::APP_ID, ViewerPreferences::KEY_NOTE_THEME, 'light');
 		$preferences = new ViewerPreferences($config);
 
-		$this->assertSame(['noteTheme' => 'light'], $preferences->setDisplay('anna', null, 'light'));
+		$this->assertSame(['noteTheme' => 'light'], $preferences->store('anna', ['stereoMyPart' => null, 'noteTheme' => 'light']));
 	}
 
 	// --- Meine Stimme je Partitur ------------------------------------------
@@ -227,7 +227,7 @@ class ViewerPreferencesTest extends TestCase {
 	public function testTonnamenUndDarstellungNurMitgeschickt(): void {
 		$config = $this->createMock(IConfig::class);
 		$config->expects($this->exactly(2))->method('setUserValue');
-		$werte = (new ViewerPreferences($config))->setViewing('anna', 'solfa-movable', null, 'karaoke', null);
+		$werte = (new ViewerPreferences($config))->store('anna', ['noteNames' => 'solfa-movable', 'noteNamesMine' => null, 'layout' => 'karaoke']);
 		// Unbekannte Darstellung faellt auf Seiten zurueck, statt gespeichert zu werden.
 		$this->assertSame(['noteNames' => 'solfa-movable', 'layout' => 'pages'], $werte);
 	}
@@ -245,7 +245,7 @@ class ViewerPreferencesTest extends TestCase {
 		$config->method('getUserValue')->willReturnArgument(3);
 		$preferences = new ViewerPreferences($config);
 		$this->assertTrue($preferences->get('anna')['autoScroll']);
-		$this->assertTrue($preferences->defaults()['autoScroll']);
+		$this->assertTrue($preferences->get(null)['autoScroll']);
 	}
 
 	public function testStoresAutoScrollOnlyWhenSent(): void {
@@ -253,9 +253,9 @@ class ViewerPreferencesTest extends TestCase {
 		$config->expects($this->once())->method('setUserValue')
 			->with('anna', Application::APP_ID, ViewerPreferences::KEY_AUTO_SCROLL, '0');
 		$preferences = new ViewerPreferences($config);
-		$this->assertSame(['autoScroll' => false], $preferences->setViewing('anna', null, null, null, null, false));
+		$this->assertSame(['autoScroll' => false], $preferences->store('anna', ['autoScroll' => false]));
 		// An older bundle does not send it - and must not reset it.
-		$this->assertSame([], $preferences->setViewing('anna', null, null, null, null));
+		$this->assertSame([], $preferences->store('anna', ['autoScroll' => null]));
 	}
 
 	public function testReferencePitchIsClampedToWholeHz(): void {
@@ -273,7 +273,7 @@ class ViewerPreferencesTest extends TestCase {
 		$config->method('getUserValue')->willReturnArgument(3);
 		$preferences = new ViewerPreferences($config);
 		$this->assertSame(440, $preferences->get('anna')['referencePitch']);
-		$this->assertSame(440, $preferences->defaults()['referencePitch']);
+		$this->assertSame(440, $preferences->get(null)['referencePitch']);
 	}
 
 	public function testStoresReferencePitchOnlyWhenSent(): void {
@@ -281,8 +281,8 @@ class ViewerPreferencesTest extends TestCase {
 		$config->expects($this->once())->method('setUserValue')
 			->with('anna', Application::APP_ID, ViewerPreferences::KEY_REFERENCE_PITCH, '443');
 		$preferences = new ViewerPreferences($config);
-		$this->assertSame(['referencePitch' => 443], $preferences->setReferencePitch('anna', 443.0));
-		$this->assertSame([], $preferences->setReferencePitch('anna', null));
+		$this->assertSame(['referencePitch' => 443], $preferences->store('anna', ['referencePitch' => 443.0]));
+		$this->assertSame([], $preferences->store('anna', ['referencePitch' => null]));
 	}
 
 	public function testBarPinsKeepKnownIdsOnceAndAtMostFour(): void {
@@ -296,7 +296,7 @@ class ViewerPreferencesTest extends TestCase {
 		$config->method('getUserValue')->willReturnArgument(3);
 		$preferences = new ViewerPreferences($config);
 		$this->assertNull($preferences->get('anna')['barPins']);
-		$this->assertNull($preferences->defaults()['barPins']);
+		$this->assertNull($preferences->get(null)['barPins']);
 	}
 
 	public function testReadsStoredBarPinsAndIgnoresGarbage(): void {
@@ -320,8 +320,8 @@ class ViewerPreferencesTest extends TestCase {
 		$config->expects($this->once())->method('setUserValue')
 			->with('anna', Application::APP_ID, ViewerPreferences::KEY_BAR_PINS, '["mixer"]');
 		$preferences = new ViewerPreferences($config);
-		$this->assertSame(['barPins' => ['mixer']], $preferences->setBarPins('anna', ['mixer', 'mixer']));
-		$this->assertSame([], $preferences->setBarPins('anna', null));
+		$this->assertSame(['barPins' => ['mixer']], $preferences->store('anna', ['barPins' => ['mixer', 'mixer']]));
+		$this->assertSame([], $preferences->store('anna', ['barPins' => null]));
 	}
 
 	public function testReadsSwitchedOffAutoScroll(): void {

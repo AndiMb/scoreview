@@ -17,7 +17,7 @@
 </template>
 
 <script>
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { firstNoteFrom, labelText, laneWindow, pitchRange, sungPitch, xOf, yOf } from '../lib/singLane.js'
 
 /** Space for the lyrics under the lane in the stage view, CSS px. */
@@ -99,9 +99,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		resize() {
 			const canvas = this.$refs.canvas

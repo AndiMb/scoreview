@@ -50,11 +50,10 @@ const SOURCE_GLOBS = [
 	{ pattern: 'templates/**/*.php', kind: 'php' },
 ]
 
-// JS/Vue: finds t('…') - the local single-argument wrapper around
-// @nextcloud/l10n translate('scoreview', …) that every component and script
-// defines (see ScoreViewer.vue methods.t). Deliberately not
-// translate('scoreview', …) directly: every call site uses its own wrapper,
-// which keeps extraction down to one simple pattern.
+// JS/Vue: finds t('…') - the shared call from src/l10n.js, which components
+// put into their methods for the template. Deliberately not
+// translate('scoreview', …) directly: one name keeps extraction down to one
+// simple pattern.
 const JS_CALL_PATTERN = /\bt\(\s*(['"])((?:\\.|(?!\1).)*)\1/g
 // PHP: finds $l->t('…') (IL10N) - also through property access such as
 // $this->l->t('…'), as used in the controllers.

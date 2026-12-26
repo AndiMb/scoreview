@@ -145,7 +145,7 @@
 				:waitMode="waitMode.active"
 				:waiting="waitMode.waiting"
 				:waitBlocked="recorder.phase !== 'idle' || follow.following"
-				@start="recorder.start()"
+				@start="onStartRecording"
 				@stop="recorder.stop"
 				@replace="recorder.answerReplace"
 				@retry="recorder.retrySave"
@@ -159,6 +159,22 @@
 				@toggleWaitMode="onToggleWaitMode"
 				@clearAnalysis="intonation.clearAnalysis"
 				@jump="onPracticeJump" />
+		</ScorePanel>
+		<!-- A real recording along the notes (E26): closing the card leaves it playing. -->
+		<ScorePanel v-if="panels.shown('audioFile')" :title="t('Play a real recording')" @close="panels.close('audioFile')">
+			<AudioFilePanel
+				:files="audioFile.files"
+				:activeId="audioFile.active?.id ?? null"
+				:pendingId="audioFile.pending"
+				:phase="audioFile.phase"
+				:percent="audioFile.percent"
+				:error="audioFile.error"
+				:doubtful="audioFile.doubtful"
+				:missing="audioFile.missing"
+				:ready="view.audioFileReady"
+				@refresh="audioFile.refresh"
+				@choose="audioFile.choose"
+				@stop="audioFile.stop" />
 		</ScorePanel>
 		<!-- The practice log (E20): only the singer's own time. -->
 		<ScorePanel v-if="panels.shown('practiceLog')" :title="t('Practice log')" @close="panels.close('practiceLog')">
@@ -252,14 +268,15 @@ import ScorePanel from './ScorePanel.vue'
 import { stampName } from './ScoreStamps.vue'
 import SetlistEditor from './SetlistEditor.vue'
 import TunerPanel from './TunerPanel.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { browserFileUrl } from '../lib/micAccess.js'
 import { keyAt } from '../lib/scoreFacts.js'
-import { VIEWER_CONTEXT } from './viewerContext.js'
+import { contextComputed, VIEWER_CONTEXT } from './viewerContext.js'
 
 // The same async chunks as before the split (see ScoreViewer.vue): panels
 // most visits never open, and that the offline page cannot fetch.
 const LeaderPanel = defineAsyncComponent(() => import(/* webpackChunkName: "panel-leader" */ './LeaderPanel.vue'))
+const AudioFilePanel = defineAsyncComponent(() => import(/* webpackChunkName: "panel-audio-file" */ './AudioFilePanel.vue'))
 const PracticeLogPanel = defineAsyncComponent(() => import(/* webpackChunkName: "panel-practice-log" */ './PracticeLogPanel.vue'))
 const RecordingPanel = defineAsyncComponent(() => import(/* webpackChunkName: "panel-recording" */ './RecordingPanel.vue'))
 const SingPanel = defineAsyncComponent(() => import(/* webpackChunkName: "panel-sing" */ './SingPanel.vue'))
@@ -267,6 +284,7 @@ const SingPanel = defineAsyncComponent(() => import(/* webpackChunkName: "panel-
 // What the template reads straight from the viewer's context (viewerContext.js).
 const CONTEXT_KEYS = [
 	'annotations',
+	'audioFile',
 	'display',
 	'features',
 	'follow',
@@ -305,6 +323,7 @@ export default {
 	name: 'ViewerPanels',
 
 	components: {
+		AudioFilePanel,
 		Check,
 		Close,
 		LeaderPanel,
@@ -337,9 +356,7 @@ export default {
 	},
 
 	computed: {
-		...Object.fromEntries(CONTEXT_KEYS.map((key) => [key, function() {
-			return this.ctx[key]
-		}])),
+		...contextComputed(CONTEXT_KEYS),
 
 		armedStampName() {
 			return this.annotations.armedStamp ? stampName(this.annotations.armedStamp.stamp) : ''
@@ -357,10 +374,7 @@ export default {
 	},
 
 	methods: {
-		// Single-argument wrapper, the call pattern tools/l10n.mjs looks for.
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * The voice symbol in the mixer - a part to remember, or a row
@@ -428,8 +442,15 @@ export default {
 		 * @param {object|'pending'} recording
 		 */
 		onListenRecording(recording) {
+			this.audioFile.stop()
 			this.view.followNavigation('seek')
 			this.recorder.listen(recording)
+		},
+
+		/** An own take is timed by the score's own playback, not by a file's. */
+		onStartRecording() {
+			this.audioFile.stop()
+			this.recorder.start()
 		},
 
 		async onSingToggle() {

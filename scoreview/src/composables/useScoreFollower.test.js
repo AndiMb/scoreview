@@ -4,7 +4,7 @@
 // the middle of a piece to its end. wait() goes back to that state.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../l10n.js', () => ({ translate: (app, text) => text }))
+vi.mock('../l10n.js', () => ({ t: (text) => text }))
 
 let worker
 class FakeWorker {

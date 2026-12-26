@@ -4,7 +4,6 @@ import {
 	fitSpreadPageZoom,
 	fitSpreadWidthZoom,
 	MIN_SPREAD_WIDTH_PX,
-	pairOf,
 	slotWidthPx,
 	SPREAD_GAP_PX,
 	spreadMode,
@@ -46,21 +45,5 @@ describe('zoom for the pair', () => {
 		expect(zoom * BASE_PAGE_WIDTH_PX).toBeCloseTo(800 * A4.width / A4.height)
 		// Very low and wide: the width is the bound.
 		expect(fitSpreadPageZoom(A4, 1280, 5000)).toBeCloseTo(fitSpreadWidthZoom(1280))
-	})
-})
-
-describe('pairOf', () => {
-	it('pairs 1-2, 3-4 with page 1 on the left', () => {
-		expect(pairOf(0, 'left', 5)).toEqual({ left: 0, right: 1 })
-		expect(pairOf(1, 'left', 5)).toEqual({ left: 0, right: 1 })
-		expect(pairOf(3, 'left', 5)).toEqual({ left: 2, right: 3 })
-		expect(pairOf(4, 'left', 5)).toEqual({ left: 4, right: null })
-	})
-
-	it('puts page 1 alone on the right, then 2-3, 4-5', () => {
-		expect(pairOf(0, 'right', 4)).toEqual({ left: null, right: 0 })
-		expect(pairOf(1, 'right', 4)).toEqual({ left: 1, right: 2 })
-		expect(pairOf(2, 'right', 4)).toEqual({ left: 1, right: 2 })
-		expect(pairOf(3, 'right', 4)).toEqual({ left: 3, right: null })
 	})
 })

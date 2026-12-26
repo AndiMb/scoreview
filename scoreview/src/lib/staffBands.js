@@ -31,6 +31,8 @@
 // und den Wiedergabecursor auf die Zeilen aufteilen, statt einen Balken über
 // das ganze System zu ziehen.
 
+import { median } from './numeric.js'
+
 /**
  * `staff` is the staff number from the SVG (`st-N`), present only where the
  * picture names it (engine form, M10).
@@ -341,15 +343,6 @@ function systemAus(staves) {
 		right: Math.max(...staves.map((s) => s.right)),
 		staves,
 	}
-}
-
-/** @param {number[]} werte */
-function median(werte) {
-	const sortiert = [...werte].sort((a, b) => a - b)
-	const mitte = Math.floor(sortiert.length / 2)
-	return sortiert.length % 2 === 0
-		? (sortiert[mitte - 1] + sortiert[mitte]) / 2
-		: sortiert[mitte]
 }
 
 /**

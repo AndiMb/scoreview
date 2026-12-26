@@ -48,16 +48,9 @@ describe('buildQuery', () => {
 })
 
 describe('searchReference', () => {
-	it('finds a distinct phrase by a margin', () => {
+	it('finds a distinct phrase', () => {
 		const result = searchReference(reference, buildQuery(taps(5000, 8000), 50, reference.censMs))
 		expect(Math.abs(result.best.endMs - 8000)).toBeLessThan(600)
-		expect(result.margin).toBeGreaterThan(0.05)
-	})
-
-	it('a repeated phrase has no margin - it must not be taken on sound alone (F10)', () => {
-		const result = searchReference(reference, buildQuery(taps(1000, 3500), 50, reference.censMs))
-		expect([3500, 15500].some((ms) => Math.abs(result.best.endMs - ms) < 600)).toBe(true)
-		expect(result.margin).toBeLessThan(0.01)
 	})
 
 	it('looks only inside a range when given one', () => {
@@ -66,41 +59,6 @@ describe('searchReference', () => {
 		expect(Math.abs(late.best.endMs - 15500)).toBeLessThan(600)
 		const early = searchReference(reference, query, { range: [0, 6000] })
 		expect(Math.abs(early.best.endMs - 3500)).toBeLessThan(600)
-		expect(early.second === null || early.second.endMs <= 6100).toBe(true)
-	})
-
-	it('the same printed bar in another pass is no rival: a repeat sign settles the tie', () => {
-		// A B C A where the last A is the first one played again (a repeat or
-		// a second verse): the same notes on paper, so either place is right.
-		const repeated = buildFollowReference(notes, [{ id: 'v', label: 'V', channels: [0], vocal: true }], {
-			durationMs: 16000,
-			measureStartsMs: [0, 4000, 8000, 12000],
-			measureIds: [1, 2, 3, 1],
-		})
-		const result = searchReference(repeated, buildQuery(taps(1000, 3500), 50, repeated.censMs))
-		expect([3500, 15500].some((ms) => Math.abs(result.best.endMs - ms) < 600)).toBe(true)
-		expect(result.margin).toBeGreaterThan(0.05)
-		expect(Math.abs(result.second.endMs - 3500)).toBeGreaterThan(1500)
-		expect(Math.abs(result.second.endMs - 15500)).toBeGreaterThan(1500)
-	})
-
-	it('a bonus where the score is on screen breaks a tie', () => {
-		const query = buildQuery(taps(1000, 3500), 50, reference.censMs)
-		const bonus = new Float32Array(reference.cens[0].length)
-		bonus.fill(1, Math.floor(12000 / reference.censMs))
-		const result = searchReference(reference, query, { bonus, bonusWeight: 0.03 })
-		expect(Math.abs(result.best.endMs - 15500)).toBeLessThan(600)
-		expect(result.margin).toBeGreaterThan(0.02)
-		expect(Math.abs(result.best.raw - searchReference(reference, query).best.raw)).toBeLessThan(0.01)
-	})
-
-	it('finds a phrase sung a semitone low only when rotations are allowed (R8)', () => {
-		const query = buildQuery(taps(9000, 12000, -1), 50, reference.censMs)
-		const plain = searchReference(reference, query)
-		const rotated = searchReference(reference, query, { rotations: [-1, 0, 1] })
-		expect(rotated.best.rotation).toBe(-1)
-		expect(Math.abs(rotated.best.endMs - 12000)).toBeLessThan(600)
-		expect(rotated.best.raw).toBeGreaterThan(plain.best.raw)
 	})
 
 	it('reports the score near a given place', () => {

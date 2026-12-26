@@ -1,13 +1,11 @@
 import axios from '@nextcloud/axios'
 import { generateFilePath, generateUrl } from '@nextcloud/router'
 import { ref, shallowRef } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { withAppVersion } from '../lib/assetVersion.js'
 import { buildExportPlan, plansForAllParts } from '../lib/exportPlan.js'
 import { practiceTrackName } from '../lib/practiceTrackName.js'
 import { serverError } from '../lib/serverError.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 // Ein eigener Webpack-Einstieg (webpack.config.js), versioniert wie das
 // Worklet des Players - sonst haenge nach einem Update der alte im Cache.
@@ -82,7 +80,6 @@ export function usePracticeExport(deps) {
 	 * @param {?{fromMs: number, toMs: number}} options.range nur der Loop
 	 * @param {'folder'|'own'} options.target
 	 * @param {?number} options.ownFolder
-	 * @param {?string} [options.name] Name statt des Vorschlags
 	 * @param {boolean} [options.replace]
 	 */
 	async function exportOne(options) {
@@ -94,7 +91,7 @@ export function usePracticeExport(deps) {
 			metronome: options.metronome ? { mode: options.mode ?? options.everyBeat } : null,
 		})
 		const part = deps.myPartName()
-		const name = options.name ?? practiceTrackName({
+		const name = practiceTrackName({
 			title: deps.score().title,
 			part,
 			coach: deps.coach(),
@@ -102,7 +99,7 @@ export function usePracticeExport(deps) {
 			transpose: base.transpose,
 			loop: options.range !== null && options.range !== undefined,
 		}, labels())
-		await run([{ name, plan, part }], { target: options.target, ownFolder: options.ownFolder, replace: options.replace === true, retry: options })
+		await run([{ name, plan, part }], { target: options.target, ownFolder: options.ownFolder, replace: options.replace === true })
 	}
 
 	/**
@@ -126,16 +123,26 @@ export function usePracticeExport(deps) {
 			plan,
 			part: name,
 		}))
-		await run(jobs, { target: 'sub', ownFolder: null, replace: true, retry: null })
+		await run(jobs, { target: 'sub', ownFolder: null, replace: true })
 	}
 
-	async function run(jobs, { target, ownFolder, replace, retry }) {
-		// Taken now, not at upload time: rendering takes a while, and a leader
-		// may switch the piece meanwhile - the tracks belong next to THIS one.
-		const fileId = deps.fileId()
-		const midi = deps.midi()
-		const soundFont = await deps.soundFont()
-		if (!midi || !soundFont) {
+	/**
+	 * @param {Array<{name: string, part: ?string, plan?: object, mp3?: ArrayBuffer}>} jobs
+	 *   with `mp3` already rendered (resolveConflict)
+	 * @param {object} options
+	 * @param {string} options.target
+	 * @param {?number} options.ownFolder
+	 * @param {boolean} options.replace
+	 * @param {number|string} [options.fileId] the score the tracks belong to
+	 */
+	async function run(jobs, { target, ownFolder, replace, fileId = deps.fileId() }) {
+		// fileId is taken now, not at upload time: rendering takes a while, and
+		// a leader may switch the piece meanwhile - the tracks belong next to
+		// THIS one.
+		const toRender = jobs.some((job) => !job.mp3)
+		const midi = toRender ? deps.midi() : null
+		const soundFont = toRender ? await deps.soundFont() : null
+		if (toRender && (!midi || !soundFont)) {
 			error.value = t('The sound is not loaded yet.')
 			return
 		}
@@ -148,9 +155,10 @@ export function usePracticeExport(deps) {
 		try {
 			for (let i = 0; i < jobs.length && !self.cancelled; i++) {
 				const job = jobs[i]
-				const mp3 = await renderInWorker(self, {
+				const mp3 = job.mp3 ?? await renderInWorker(self, {
 					midi: midi.slice(0),
-					soundFont: soundFont.slice(0),
+					// Already a copy of ours, tens of MB: the last job may have it.
+					soundFont: i === jobs.length - 1 ? soundFont : soundFont.slice(0),
 					plan: job.plan,
 					tags: { title: job.name.replace(/\.mp3$/i, ''), artist: deps.score().composer, album: deps.score().title, comment: job.part ?? '' },
 				}, (stage, p) => {
@@ -165,7 +173,7 @@ export function usePracticeExport(deps) {
 					break
 				}
 				if (result.conflict) {
-					conflict.value = { name: job.name, suggested: result.suggested, retry }
+					conflict.value = { name: job.name, suggested: result.suggested, retry: { mp3, part: job.part, fileId, target, ownFolder } }
 					break
 				}
 				saved.value = [...saved.value, result]
@@ -223,18 +231,19 @@ export function usePracticeExport(deps) {
 	}
 
 	/**
-	 * Nach einem Konflikt: ersetzen oder unter dem Vorschlag speichern.
+	 * Nach einem Konflikt: ersetzen oder unter dem Vorschlag speichern - the
+	 * track already rendered, next to the score it was rendered from.
 	 *
 	 * @param {'replace'|'rename'} how
 	 */
 	async function resolveConflict(how) {
 		const c = conflict.value
-		if (!c?.retry) {
-			conflict.value = null
+		conflict.value = null
+		if (!c) {
 			return
 		}
-		conflict.value = null
-		await exportOne({ ...c.retry, name: how === 'rename' ? c.suggested : c.name, replace: how === 'replace' })
+		const { mp3, part, fileId, target, ownFolder } = c.retry
+		await run([{ name: how === 'rename' ? c.suggested : c.name, part, mp3 }], { target, ownFolder, replace: how === 'replace', fileId })
 	}
 
 	return { running, progress, error, conflict, saved, exportOne, exportAllParts, resolveConflict, cancel }

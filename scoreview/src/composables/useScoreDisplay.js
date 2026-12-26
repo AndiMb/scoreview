@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { unavailableReason } from '../lib/capabilities.js'
 import { countLabels } from '../lib/countLabels.js'
 import { noteNameSystem as nameSystemOf, noteNameStaves as stavesForNames } from '../lib/noteNameSystem.js'
@@ -27,8 +27,6 @@ import { MIN_SPREAD_WIDTH_PX, spreadMode as spreadModeOf } from '../lib/spreadLa
  * @return {object}
  */
 export function useScoreDisplay({ capabilities, pictureMeta, preferences, meters, myPartIndex, staffMappingOk, pagesWidthPx, language = () => 'en' }) {
-	const t = (text, vars) => translate('scoreview', text, vars)
-
 	/**
 	 * @param {'lyrics'|'noteNames'|'counts'} feature
 	 * @return {string} why the feature is not there, or empty

@@ -60,7 +60,8 @@ in a part shown on its own.
 that does not go to sleep during playback. In **Performance mode** only page
 turning, zoom and moving to the next piece still work – an accidental tap
 triggers nothing – and `PgDn`/`PgUp` or a Bluetooth pedal turn pages so that no
-line is lost. Optionally light notes on a dark background; embedded images stay
+line is lost. In a setlist they also lead on: at the last line one more step
+offers the next piece, the step after it opens it. Optionally light notes on a dark background; embedded images stay
 unchanged.
 
 **Practising.** While you hold the button, **Starting note** plays the note
@@ -115,6 +116,11 @@ to scores, editable in the text editor or in ScoreView. In the viewer you go
 from piece to piece without having to switch on Performance mode, set the
 zoom or load the SoundFont again.
 
+**With a real recording.** Put a concert recording or any other audio file
+into the folder of the score, and ScoreView can play it instead of the
+synthesizer: it compares the recording with the score, and the cursor, jumps,
+loops and a slower tempo work with it.
+
 **Hearing yourself.** **Own recordings**, playable in sync with the cursor and
 accompaniment, can only be heard by the person who made them – unless a
 leader **shares** one of theirs **with voices**: then the singers of those
@@ -155,7 +161,8 @@ and [Practising and reading on a phone](docs/limits.md#practising-and-reading-on
 
 Keyboard in the viewer: `Space` play/stop · `←` `→` previous/next measure ·
 `Shift+←` `Shift+→` previous/next note (sounds it while stopped) · `L` loop
-· `+` `−` zoom · `0` page width · `PgDn` `PgUp` turn pages · `Ctrl+P` print.
+· `+` `−` zoom · `0` page width · `PgDn` `PgUp` turn pages · `Shift+PgDn`
+`Shift+PgUp` next/previous piece of the setlist · `Ctrl+P` print.
 
 Interface in English and German; more languages are welcome (see
 [Contributing](#contributing)).

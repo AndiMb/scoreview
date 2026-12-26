@@ -102,6 +102,19 @@ describe('createSteadyFollower', () => {
 		expect(blurred.at(-1).shownMs).toBeLessThan(6500)
 	})
 
+	it('keeps its place while nobody sings, however many taps go missing', () => {
+		const follower = started()
+		// A minute of talk after the tap, every fifth tap lost to a busy phone.
+		for (let i = 0; i < 1200; i++) {
+			if (i % 5 !== 4) {
+				follower.step(silence(), i * 50)
+			}
+		}
+		const taps = run(follower, 60000, 66000, (at) => frameAt(at - 60000))
+		expect(taps.at(-1).phase).toBe('following')
+		expect(Math.abs(taps.at(-1).shownMs - 6000)).toBeLessThan(400)
+	})
+
 	it('does not go where the sound of a far place points', () => {
 		const follower = started()
 		run(follower, 0, 10000, frameAt)

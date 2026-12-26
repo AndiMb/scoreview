@@ -51,7 +51,7 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Speedometer from 'vue-material-design-icons/Speedometer.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 /**
  * Die Eingabe fuer den Speed-Trainer im Loop-Aufklapper. Nur
@@ -76,9 +76,7 @@ export default {
 	emits: ['update:startBpm', 'update:targetBpm', 'update:stepBpm', 'toggle'],
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		/**
 		 * NcTextField liefert Text; ein leeres Feld bleibt leer, statt zu 0

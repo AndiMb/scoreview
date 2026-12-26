@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildLyrics } from './lyricsLayout.js'
-import { firstNoteFrom, labelText, laneSyllables, laneWindow, NOW_AT, pitchRange, sungPitch, syllableIndex, syllablesIn, xOf, yOf } from './singLane.js'
+import { firstNoteFrom, labelText, laneWindow, NOW_AT, pitchRange, sungPitch, syllableIndex, syllablesIn, xOf, yOf } from './singLane.js'
 
 const hzOf = (pitch, cents = 0) => 440 * 2 ** ((pitch - 69 + cents / 100) / 12)
 
@@ -60,7 +60,7 @@ describe('labelText', () => {
 	})
 })
 
-describe('laneSyllables', () => {
+describe('syllables under the lane', () => {
 	const syllables = [
 		{ elid: 10, staff: 0, voice: 0, verse: 1, syllabic: 'begin', text: 'Ma' },
 		{ elid: 11, staff: 0, voice: 0, verse: 1, syllabic: 'end', text: 'ry' },
@@ -71,14 +71,14 @@ describe('laneSyllables', () => {
 	const times = [0, 500, 750, 1000]
 
 	it('writes the sung syllables inside the window', () => {
-		const out = laneSyllables({ blocks, events, times, fromMs: 0, toMs: 800 })
+		const out = syllablesIn(syllableIndex(blocks, events, times), 0, 800)
 		expect(out.map((s) => s.scoreMs)).toEqual([0, 500])
 		expect(out[0].text).toMatch(/^Ma/)
 		expect(out[1].text).toBe('ry')
 	})
 
 	it('has none without lyrics', () => {
-		expect(laneSyllables({ blocks: [], events, times, fromMs: 0, toMs: 2000 })).toEqual([])
+		expect(syllablesIn(syllableIndex([], events, times), 0, 2000)).toEqual([])
 	})
 })
 
@@ -100,12 +100,6 @@ describe('syllable index and window', () => {
 		expect(index.entries.map((e) => e.text)).toEqual(['one', 'two', 'three', 'four'])
 		expect(syllablesIn(index, 400, 1000).map((e) => e.scoreMs)).toEqual([500, 1000])
 		expect(syllablesIn(index, 2000, 3000)).toEqual([])
-	})
-
-	it('answers each frame alike, built once or anew', () => {
-		const first = laneSyllables({ blocks, events, times, fromMs: 0, toMs: 600 })
-		expect(laneSyllables({ blocks, events, times, fromMs: 0, toMs: 600 })).toEqual(first)
-		expect(laneSyllables({ blocks, events: [...events], times, fromMs: 900, toMs: 1600 }).map((s) => s.text)).toEqual(['three', 'four'])
 	})
 
 	it('reads all syllables where the times run backwards', () => {

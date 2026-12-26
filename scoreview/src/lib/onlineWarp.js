@@ -61,6 +61,7 @@ export function createOnlineWarp(reference, options = {}) {
 		stayPenalty = 0.1,
 		skipPenalty = 0.1,
 		restPenalty = 0.02,
+		startPenalty = 0.02,
 		minMatch = 0.7,
 		tempoWindowFrames = 60,
 		// Own voice, measured on twelve rehearsal takes with a tap before each
@@ -129,15 +130,13 @@ export function createOnlineWarp(reference, options = {}) {
 	 * One tap.
 	 *
 	 * @param {?Float32Array} chroma 12 bins, null if the gates said "no music"
-	 * @param {?object} [_onset] unused here (lib/tempoTracker.js)
 	 * @param {?number} [voice] the singer's own pitch, MIDI at the score's tuning, null if unclear
 	 * @param {number} [frames] reference frames of time since the last tap - more than one
 	 *   when taps went missing (a phone's main thread busy with the page)
+	 * @param {boolean} [moving] whether the music is taken to have gone on in the missed taps
 	 * @return {{position: ?number, matched: boolean, similarity: number, ensemble: ?string, voice: ?string}}
 	 */
-	// The same arguments as lib/tempoTracker.js, which uses the onset.
-	// eslint-disable-next-line no-unused-vars
-	function step(chroma, _onset = null, voice = null, frames = 1) {
+	function step(chroma, voice = null, frames = 1, moving = true) {
 		liveStep += frames
 		if (position === null) {
 			return { position: null, matched: false, similarity: 0, ensemble: null, voice: null }
@@ -147,7 +146,7 @@ export function createOnlineWarp(reference, options = {}) {
 		// missing: counted as one frame each, the path fell behind for good
 		// (bars within one bar 99.9 -> 36 %).
 		for (let k = 1; k < frames; k++) {
-			unheard()
+			unheard(moving)
 		}
 		let best = 0
 		line = voice === null ? null : voiceLine()
@@ -244,8 +243,15 @@ export function createOnlineWarp(reference, options = {}) {
 	 * One frame of time without a tap: every path may stand, advance or
 	 * skip as in a heard frame, with nothing to match against. The band
 	 * moves along, or a long gap would run the path into its edge.
+	 *
+	 * While nobody sings (`moving` false) the place stands: counted as music,
+	 * the taps missed during a minute of talk pushed it 14 s ahead. The
+	 * singing may have begun in the gap, though, so the places just ahead
+	 * stay open at a small cost, and the first notes heard decide.
+	 *
+	 * @param {boolean} moving
 	 */
-	function unheard() {
+	function unheard(moving) {
 		next.fill(-Infinity, lo, hi + 1)
 		let arg = position
 		let max = -Infinity
@@ -253,7 +259,9 @@ export function createOnlineWarp(reference, options = {}) {
 			const stay = score[j]
 			const advance = j >= 1 ? score[j - 1] : -Infinity
 			const skip = j >= 2 ? score[j - 2] : -Infinity
-			next[j] = Math.max(stay - stayPenalty, advance, skip - skipPenalty)
+			next[j] = moving
+				? Math.max(stay - stayPenalty, advance, skip - skipPenalty)
+				: Math.max(stay, advance - startPenalty)
 			if (next[j] > max) {
 				max = next[j]
 				arg = j

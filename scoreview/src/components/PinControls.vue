@@ -52,7 +52,7 @@ import { defineAsyncComponent } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 // Lazily: the module reads getComputedStyle(document.body) when it is
 // evaluated, and this component is part of the viewer's bar - so it was
@@ -152,15 +152,16 @@ export default {
 	},
 
 	methods: {
-		t: (text, vars) => translate('scoreview', text, vars),
+		t,
 
 		async check() {
 			this.checking = true
-			try {
-				this.info = await this.estimate(this.target)
-			} catch {
-				this.info = null
-			} finally {
+			// Switching the target quickly: the answer for the old one may
+			// come last.
+			const token = this.checkToken = (this.checkToken ?? 0) + 1
+			const info = await Promise.resolve(this.estimate(this.target)).catch(() => null)
+			if (token === this.checkToken) {
+				this.info = info
 				this.checking = false
 			}
 		},

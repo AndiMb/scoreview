@@ -1,7 +1,7 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { computed, ref, shallowRef } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { serverError } from '../lib/serverError.js'
 import { firstPlayableIndex, indexOfFile, nextIndex, positionOf, previousIndex } from '../lib/setlistNav.js'
 
@@ -35,8 +35,6 @@ import { firstPlayableIndex, indexOfFile, nextIndex, positionOf, previousIndex }
  * @return {object}
  */
 export function useSetlist({ fileId, setFileId, standalone, originFileId = fileId, can = () => true, enabled = () => true }) {
-	const t = (text) => translate('scoreview', text)
-
 	// Die geladene Liste, wie GET /api/setlists/{id} sie liefert.
 	const setlist = shallowRef(null)
 	const index = ref(null)

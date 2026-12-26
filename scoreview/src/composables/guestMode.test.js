@@ -15,7 +15,7 @@ const axios = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }
 vi.mock('@nextcloud/axios', () => ({ default: axios }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (url, params = {}) => url.replace(/\{(\w+)\}/g, (_, k) => String(params[k])) }))
 vi.mock('@nextcloud/l10n', () => ({ translate: (app, text) => text }))
-vi.mock('../l10n.js', () => ({ translate: (app, text) => text }))
+vi.mock('../l10n.js', () => ({ t: (text) => text }))
 const initialState = { 'viewer-preferences': { layout: 'pages', referencePitch: 440 } }
 vi.mock('../initialState.js', () => ({ readInitialState: (key, fallback = null) => initialState[key] ?? fallback }))
 

@@ -2,7 +2,7 @@ import axios from '@nextcloud/axios'
 import { listen } from '@nextcloud/notify_push'
 import { generateUrl } from '@nextcloud/router'
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { freshPlayback, leaderTimeMs, shouldSendPlayback } from '../lib/followPlayback.js'
 import { followPollDelay, IDLE_POLL_MS } from '../lib/followPoll.js'
 import { initialFollowState, reduce } from '../lib/followState.js'
@@ -141,7 +141,6 @@ const HOST_DEFAULTS = Object.freeze({
  */
 export function useFollowSession({ fileId, enabled, standalone, ready, permitted }, host) {
 	const viewer = { ...HOST_DEFAULTS, ...host }
-	const t = (text) => translate('scoreview', text)
 
 	const local = shallowRef(initialFollowState())
 	const connected = ref(true)
@@ -745,10 +744,8 @@ export function useFollowSession({ fileId, enabled, standalone, ready, permitted
 		following,
 		leaderName,
 		connected,
-		disabled,
 		error,
 		busy,
-		pushJoined,
 		noteNavigation,
 		resume,
 		start,

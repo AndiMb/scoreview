@@ -1,14 +1,12 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { computed, ref } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { classify, DIM, HIDE, resolveTarget, resolveTargets, targetNames } from '../lib/annotationFilter.js'
 import { decodeDrawing, encodeDrawing } from '../lib/drawingLayout.js'
 import { measurePositionToTimeMs } from '../lib/scoreLayout.js'
 import { serverError } from '../lib/serverError.js'
 import { anchorFromTap } from '../lib/stampLayout.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /**
  * What a failed write shows. The throttle (S4) answers with Nextcloud's own

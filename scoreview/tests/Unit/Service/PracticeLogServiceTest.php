@@ -100,7 +100,7 @@ class PracticeLogServiceTest extends TestCase {
 	public function testGoalCarriesTheLeadersName(): void {
 		$this->log->method('findDays')->willReturn([]);
 		$this->log->method('findActiveDays')->willReturn([]);
-		$this->goals->method('find')->willReturn(['minutesPerWeek' => 60, 'userId' => 'lea', 'updatedAt' => '']);
+		$this->goals->method('find')->willReturn(['minutesPerWeek' => 60, 'userId' => 'lea']);
 		$user = $this->createMock(IUser::class);
 		$user->method('getDisplayName')->willReturn('Lea Leitung');
 		$this->users->method('get')->with('lea')->willReturn($user);
@@ -111,7 +111,7 @@ class PracticeLogServiceTest extends TestCase {
 	public function testGoalOfADeletedAccountHasNoName(): void {
 		$this->log->method('findDays')->willReturn([]);
 		$this->log->method('findActiveDays')->willReturn([]);
-		$this->goals->method('find')->willReturn(['minutesPerWeek' => 60, 'userId' => 'gone', 'updatedAt' => '']);
+		$this->goals->method('find')->willReturn(['minutesPerWeek' => 60, 'userId' => 'gone']);
 		$this->users->method('get')->willReturn(null);
 
 		$this->assertSame(['minutesPerWeek' => 60, 'setBy' => null], $this->service()->summary(42, 'anna')['goal']);

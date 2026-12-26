@@ -22,7 +22,7 @@
 <script>
 import Pin from 'vue-material-design-icons/Pin.vue'
 import PinOutline from 'vue-material-design-icons/PinOutline.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { MAX_PINS } from '../lib/barGroups.js'
 
 export default {
@@ -68,9 +68,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

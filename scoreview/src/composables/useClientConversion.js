@@ -19,8 +19,8 @@ const MAX_VARIANTS = 3
  * **Was hier NICHT passiert: speichern.** Auf diesem Weg gibt es keinen
  * Servercache, keine Statuszeile, keinen IAppData-Ordner - das ist die
  * getroffene Entscheidung, nicht eine offene Lücke. Was bleibt, ist ein
- * Sitzungscache mit genau einem Eintrag: Wer dieselbe Partitur noch einmal
- * öffnet, ohne zwischendurch eine andere anzusehen, wartet nicht erneut. Alles
+ * Sitzungscache mit genau einem Eintrag, solange der Viewer dieselbe Partitur
+ * zeigt - die Grundlage der Darstellungsvarianten. Alles
  * darüber hinaus (Cache Storage, IndexedDB) wäre die erste Stelle, an der
  * clientseitig erzeugte Artefakte eine Seite überleben - mit eigener
  * Invalidierung und eigenem Kontingentproblem.
@@ -92,7 +92,6 @@ export function useClientConversion() {
 		release()
 		const { files, revoke } = createArtifactUrls(artefakte, antwort.etag)
 		cache = { key: schluessel, files, revoke, antwort, base: { timing: artefakte.timing, measures: artefakte.measures } }
-		progress.value = null
 		return koerper(files, antwort)
 	}
 
@@ -140,8 +139,14 @@ export function useClientConversion() {
 		}
 	}
 
-	/** Gibt die Blob-URLs frei. Nach dem Schließen des Viewers und vor jedem neuen Lauf. */
+	/**
+	 * Gibt die Blob-URLs frei. Nach dem Schließen des Viewers und vor jedem
+	 * neuen Lauf. A run still going is overtaken by this: its result would
+	 * come after the release and stay in memory for good.
+	 */
 	function release() {
+		laufNummer++
+		progress.value = null
 		cache?.revoke()
 		cache = null
 		for (const entry of variants.values()) {

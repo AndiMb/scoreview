@@ -199,7 +199,6 @@ export function useMeasureNavigation({
 		input,
 		marksOpen,
 		currentAnchor,
-		currentMeasureNumber,
 		jumpToMeasure,
 		followSeek,
 		followPosition,

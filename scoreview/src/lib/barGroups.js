@@ -25,6 +25,8 @@
  *   braucht nur ihre Kanaele, keine Zuordnung der Notenzeilen
  * @property {boolean} recordingEnabled Aufnahme von der Administration an
  * @property {boolean} intonationEnabled Intonation von der Administration an
+ * @property {boolean} [canPlayFiles] whether audio files beside the score can
+ *   be reached (E26) - not from a further piece of the mobile page
  * @property {boolean} setlistCanCreate ob im Ordner angelegt werden darf (E11)
  * @property {boolean} isLeader Leitung dieser Partitur (E9)
  * @property {boolean} [exportEnabled] Uebe-Tracks von der Administration an (E13)
@@ -71,6 +73,7 @@ export const PINNABLE = Object.freeze({
 	mixer: 'panel',
 	transpose: 'page',
 	coach: 'page',
+	audioFile: 'panel',
 	recording: 'panel',
 	tuner: 'panel',
 	follower: 'switch',
@@ -114,6 +117,9 @@ const SECTIONS = Object.freeze({
 			transpose: (c) => c.hasRealPlayer && c.settings,
 			// Coach braucht eine eigene Stimme, die er hervorheben kann.
 			coach: (c) => c.hasRealPlayer && c.canCoach === true && c.can('mixer'),
+			// A real recording instead of the synthesizer (E26) - without
+			// sound of its own the score can still play one.
+			audioFile: (c) => c.canPlayFiles === true && c.settings && c.account,
 		},
 		// The microphone tools, together: same question for the microphone.
 		{
@@ -309,6 +315,7 @@ function normalizePins(pins) {
  * @property {boolean} [autoScroll] the score scrolls along with playback
  * @property {boolean} [loopActive] a loop is set
  * @property {boolean} [trainerActive] the speed trainer - it runs on the loop
+ * @property {boolean} [audioFileActive] a real recording plays instead of the score's own sound
  * @property {boolean} [followerActive] the microphone follower listens
  * @property {boolean} [singActive] a run of scored singing (E24) is going on
  * @property {boolean} [coachActive] the coach plays my part on its own instrument
@@ -345,6 +352,7 @@ export function toolOn(id, s) {
 		case 'coach': return s.coachActive === true
 		case 'noteNames': return s.showNoteNames === true
 		case 'sing': return panelOpen(s, 'sing') || s.singActive === true
+		case 'audioFile': return panelOpen(s, 'audioFile') || s.audioFileActive === true
 		case 'newSetlist': return s.setlistEditorMode === 'new'
 		default: return PINNABLE[id] === 'panel' && panelOpen(s, id)
 	}

@@ -2,12 +2,12 @@
 // Measuring rig of the microphone follower (follower plan, phase 1).
 //
 //   node tools/follow-replay.mjs [--case <name>|all] [--follow] [--csv <file>] [--wav <dir>]
-//   node tools/follow-replay.mjs --recording <audio> --score <dir> [--marks <json>] [--anchored] [--view start|first|none] [--csv <file>]
+//   node tools/follow-replay.mjs --recording <audio> --score <dir> [--marks <json>] [--csv <file>]
 //
 // Renders the synthetic cases of tools/follow/replay.mjs, runs them through
 // the same feature chain as the viewer and prints the feature diagnosis:
 // similarity at the true position and whether the best match lies near it.
-// With --follow, it runs the score follower instead (started at an anchor
+// With --follow, it runs the follower instead (started at an anchor
 // where the performance begins) and prints the acceptance figures.
 // With --wav, the rendered cases are also written as WAV files (to listen,
 // or to feed a browser as a fake microphone). Not part of the release
@@ -97,19 +97,11 @@ function followRecording(audioFile) {
 	const frames = featureFrames(samples, sampleRate, { fftSize })
 	const reference = buildFollowReference(score.notes, score.parts, {
 		durationMs: score.durationMs,
-		markersMs: score.markersMs,
-		measureStartsMs: score.measureStartsMs,
-		measureIds: score.measureIds,
-		systemStartsMs: score.systemStartsMs,
 	})
 	const { metrics, replay } = followFrames(frames, reference, truth, {
 		measureStartsMs: score.measureStartsMs,
 		measureIds: score.measureIds,
 		rows: score.slices,
-		anchored: args.includes('--anchored'),
-		// What the viewer shows at the cold start: the page where the singing
-		// starts (default), the first page, or nothing.
-		view: option('--view') === 'none' ? null : option('--view') ?? 'start',
 		windowMs: (fftSize / sampleRate) * 1000,
 	})
 	report(path.basename(audioFile), metrics, replay, started)

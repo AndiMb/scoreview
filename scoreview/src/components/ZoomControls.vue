@@ -45,7 +45,7 @@ import ArrowExpandHorizontal from 'vue-material-design-icons/ArrowExpandHorizont
 import FitToPage from 'vue-material-design-icons/FitToPage.vue'
 import Magnify from 'vue-material-design-icons/Magnify.vue'
 import Restore from 'vue-material-design-icons/Restore.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 
 /**
  * Der Zoom der Bedienleiste: Regler und die drei Voreinstellungen, direkt
@@ -127,9 +127,7 @@ export default {
 			this.$emit('input', event)
 		},
 
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 	},
 }
 </script>

@@ -120,12 +120,12 @@ describe('convertInBrowser', () => {
 		})).rejects.toMatchObject({ code: CLIENT_ENGINE_UNAVAILABLE })
 	})
 
-	it('meldet eine Partitur ohne Seiten als Konvertierungsfehler', async () => {
+	it('meldet eine Partitur ohne Seiten mit dem Code des Servers', async () => {
 		const { engine } = engineAttrappe({ pages: 0 })
 		await expect(convertInBrowser({
 			fetchSource: quelle(),
 			loadEngine: () => Promise.resolve(engine),
-		})).rejects.toMatchObject({ code: CONVERSION_FAILED })
+		})).rejects.toMatchObject({ code: 'no_pages' })
 	})
 
 	it('baut die Engine auch dann ab, wenn die Konvertierung scheitert', async () => {

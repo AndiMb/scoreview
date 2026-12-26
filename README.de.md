@@ -1,4 +1,4 @@
-<!-- translation-of: README.md sha256:eb9c5a696081 -->
+<!-- translation-of: README.md sha256:6f2da7d6ff6e -->
 # ScoreView
 
 [English](README.md) · **Deutsch** — Die englische Fassung ist maßgeblich.
@@ -64,7 +64,9 @@ Bildschirm, der während der Wiedergabe nicht schlafen geht. Im
 **Aufführungsmodus** wirken nur noch Blättern, Zoom und der Wechsel zum nächsten
 Stück – ein versehentlicher
 Tipp löst nichts aus –, und `Bild↓`/`Bild↑` oder ein Bluetooth-Pedal blättern so
-weiter, dass keine Zeile verloren geht. Auf Wunsch helle Noten auf dunklem
+weiter, dass keine Zeile verloren geht. In einer Setliste führen sie auch zum
+nächsten Stück: Am letzten System bietet ein weiterer Schritt es an, der
+nächste öffnet es. Auf Wunsch helle Noten auf dunklem
 Grund, eingebettete Bilder bleiben dabei unverändert.
 
 **Üben.** Der **Anfangston** spielt, solange man den Knopf hält, den Ton der
@@ -119,6 +121,11 @@ Liste von Links auf Partituren, im Texteditor oder in ScoreView bearbeitbar.
 Im Viewer geht es von Stück zu Stück, ohne dass Aufführungsmodus, Zoom oder
 SoundFont neu geladen werden.
 
+**Mit einer echten Aufnahme.** Lege einen Konzertmitschnitt oder eine andere
+Tondatei in den Ordner der Partitur, dann kann ScoreView sie statt des
+Synthesizers abspielen: Es vergleicht die Aufnahme mit den Noten, und Cursor,
+Sprünge, Loops und langsameres Tempo gehen damit.
+
 **Sich selbst hören.** **Eigene Aufnahmen**, synchron zu Cursor und Begleitung
 abspielbar, hört nur, wer sie gemacht hat – es sei denn, eine Leitung **gibt**
 eine ihrer Aufnahmen **für Stimmen frei**: Dann hören die Sängerinnen und
@@ -160,7 +167,9 @@ und [Üben und Lesen auf dem Handy](docs/limits.de.md#üben-und-lesen-auf-dem-ha
 
 Tastatur im Viewer: `Leertaste` Start/Stopp · `←` `→` Takt zurück/vor ·
 `Umschalt+←` `Umschalt+→` Note zurück/vor (im Stand klingt sie an) · `L` Loop
-· `+` `−` Zoom · `0` Seitenbreite · `Bild↓` `Bild↑` blättern · `Strg+P` drucken.
+· `+` `−` Zoom · `0` Seitenbreite · `Bild↓` `Bild↑` blättern ·
+`Umschalt+Bild↓` `Umschalt+Bild↑` nächstes/voriges Stück der Setliste ·
+`Strg+P` drucken.
 
 Oberfläche auf Deutsch und Englisch; weitere Sprachen sind willkommen (siehe
 [Mitarbeiten](#mitarbeiten)).

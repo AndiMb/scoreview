@@ -547,7 +547,7 @@ import ToolSwitch from './ToolSwitch.vue'
 import TransposeControls from './TransposeControls.vue'
 import ZoomControls from './ZoomControls.vue'
 import nodeText from '../directives/nodeText.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { anyGroupActive, groupActive, isPinned, pinLimitReached, PINNABLE, togglePin, toolOn, toolValue, barGroups as visibleBarGroups, barPins as visibleBarPins } from '../lib/barGroups.js'
 import { MODE_TONIC, MODE_VOICE } from '../lib/startTone.js'
 import { formatTime, progressPercent, seekValue } from '../lib/viewerFormat.js'
@@ -662,6 +662,7 @@ export default {
 				canCoach: view.myPartInScore,
 				recordingEnabled: features.recording,
 				intonationEnabled: features.intonation,
+				canPlayFiles: view.canPlayFiles,
 				setlistCanCreate: this.setlistNav.canCreate,
 				isLeader: this.leaderRoles.isLeader,
 				exportEnabled: features.practiceExport,
@@ -693,6 +694,7 @@ export default {
 				loopActive: this.loop.active,
 				trainerActive: this.trainer.active,
 				singActive: view.singActive,
+				audioFileActive: view.audioFileActive,
 				followerActive: view.followerActive,
 				coachActive: this.myPart.practice.coach,
 				transpose: view.effectiveTranspose,
@@ -749,10 +751,7 @@ export default {
 	},
 
 	methods: {
-		// Einzelargument-Wrapper um translate() (siehe tools/l10n.mjs).
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		formatTime,
 		seekValue,
@@ -993,20 +992,6 @@ export default {
 .scoreview-seek {
 	flex: 1 1 120px;
 	min-width: 80px;
-}
-
-/* Touch-Zielgroessen (">= 44px", see ScoreViewer.vue): the seek slider has
-   no NcButton variable - its thumb is enlarged here directly. */
-@media (pointer: coarse) {
-	.scoreview-seek::-webkit-slider-thumb {
-		width: 24px;
-		height: 24px;
-	}
-
-	.scoreview-seek::-moz-range-thumb {
-		width: 24px;
-		height: 24px;
-	}
 }
 
 .scoreview-time {

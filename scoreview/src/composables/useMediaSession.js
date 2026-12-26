@@ -1,9 +1,7 @@
 import { showInfo } from '@nextcloud/dialogs'
 import { getCurrentScope, onScopeDispose, watch } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { readStored, writeStored } from '../lib/storage.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /** Ob der Hinweis zum gesperrten Bildschirm auf diesem Geraet schon kam. */
 const LOCK_HINT_KEY = 'scoreview.lockHintShown'

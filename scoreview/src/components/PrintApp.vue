@@ -81,7 +81,7 @@ import { useMyPart } from '../composables/useMyPart.js'
 import { useScoreFacts } from '../composables/useScoreFacts.js'
 import { useViewerPreferences } from '../composables/useViewerPreferences.js'
 import { readInitialState } from '../initialState.js'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { capabilitiesOf } from '../lib/capabilities.js'
 import { noteNameStaves, noteNameSystem } from '../lib/noteNameSystem.js'
 import { spellingMap } from '../lib/noteSpellingIndex.js'
@@ -93,8 +93,6 @@ import { serverError } from '../lib/serverError.js'
 import { createStaffMappingReports } from '../lib/staffMappingReports.js'
 import { svgPageToPdf } from '../lib/svgToPdf.js'
 import { elidMapping, mergePictureMeta, pictureParts as partsOfPicture } from '../lib/variantChoice.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /** CSS pixels per millimetre - the print dialog maps 96 px to one inch. */
 const PX_PER_MM = 96 / 25.4

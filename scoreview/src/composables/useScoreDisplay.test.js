@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
 vi.mock('../l10n.js', () => ({
-	translate: (app, text, vars) => text.replace(/\{(\w+)\}/g, (m, key) => String(vars?.[key] ?? m)),
+	t: (text, vars) => text.replace(/\{(\w+)\}/g, (m, key) => String(vars?.[key] ?? m)),
 }))
 vi.mock('../lib/capabilities.js', () => ({
 	unavailableReason: (caps, feature) => caps[feature] ?? null,

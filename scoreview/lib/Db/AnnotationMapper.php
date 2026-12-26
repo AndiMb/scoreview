@@ -13,6 +13,9 @@ use OCP\IDBConnection;
  * @extends QBMapper<Annotation>
  */
 class AnnotationMapper extends QBMapper {
+	use FileRows;
+	use UserRows;
+
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'scoreview_annotations', Annotation::class);
 	}
@@ -42,55 +45,6 @@ class AnnotationMapper extends QBMapper {
 			->orderBy('measure_number', 'ASC')
 			->addOrderBy('fraction', 'ASC');
 		return $this->findEntities($qb);
-	}
-
-	/**
-	 * Alle Notizen zu einer Datei loeschen.
-	 *
-	 * Bewusst NICHT an NodeDeletedEvent gehaengt: dieses Ereignis feuert schon
-	 * beim Verschieben in den Papierkorb (an der Testinstanz nachgemessen -
-	 * die Datei behaelt dort ihre fileId und laesst sich wiederherstellen).
-	 * Notizen dort zu loeschen waere ein unumkehrbarer Verlust fuer eine
-	 * umkehrbare Handlung. Aufgerufen wird das hier deshalb nur aus
-	 * BackgroundJob\CleanupOrphansJob, wenn die fileId nirgends mehr existiert
-	 * - auch nicht im Papierkorb.
-	 *
-	 * @return int Zahl der geloeschten Zeilen
-	 */
-	public function deleteByFileId(int $fileId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		return $qb->executeStatement();
-	}
-
-	/**
-	 * Alle Notizen einer Nutzerin loeschen - fuer UserDeletedEvent. Anders
-	 * als beim Papierkorb-Fall oben ist das eindeutig: das Konto ist weg,
-	 * seine Inhalte haben in der Datenbank nichts mehr verloren.
-	 *
-	 * @return int Zahl der geloeschten Zeilen
-	 */
-	public function deleteByUserId(string $userId): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
-		return $qb->executeStatement();
-	}
-
-	/**
-	 * Alle fileIds, zu denen es ueberhaupt Notizen gibt - fuer den
-	 * Aufraeum-Job, damit er nicht die ganze Tabelle laden muss.
-	 *
-	 * @return int[]
-	 */
-	public function findAllFileIds(): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->selectDistinct('file_id')->from($this->getTableName());
-		$result = $qb->executeQuery();
-		$ids = array_map(static fn (array $row) => (int)$row['file_id'], $result->fetchAll());
-		$result->closeCursor();
-		return $ids;
 	}
 
 	/**

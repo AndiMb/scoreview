@@ -82,12 +82,20 @@ class PreferenceController extends Controller {
 		// Antwortet mit dem, was wirklich gespeichert wurde - eine unbekannte
 		// Farbe faellt damit sichtbar auf die Vorgabe zurueck, statt im
 		// Browser weiterzuleben und beim naechsten Oeffnen zu verschwinden.
-		return new JSONResponse(
-			$this->preferences->set($userId, $highlightColor, $highlightMode)
-			+ $this->preferences->setDisplay($userId, $stereoMyPart, $noteTheme)
-			+ $this->preferences->setViewing($userId, $noteNames, $noteNamesMine, $layout, $bandOffered, $autoScroll, $beatCounts, $doublePage)
-			+ $this->preferences->setReferencePitch($userId, $referencePitch)
-			+ $this->preferences->setBarPins($userId, $barPins),
-		);
+		return new JSONResponse($this->preferences->store($userId, [
+			'highlightColor' => $highlightColor,
+			'highlightMode' => $highlightMode,
+			'stereoMyPart' => $stereoMyPart,
+			'noteTheme' => $noteTheme,
+			'noteNames' => $noteNames,
+			'noteNamesMine' => $noteNamesMine,
+			'layout' => $layout,
+			'bandOffered' => $bandOffered,
+			'autoScroll' => $autoScroll,
+			'beatCounts' => $beatCounts,
+			'doublePage' => $doublePage,
+			'referencePitch' => $referencePitch,
+			'barPins' => $barPins,
+		]));
 	}
 }

@@ -14,7 +14,7 @@ describe('turnAheadFromMs', () => {
 	})
 
 	it('scales the two seconds with the tempo', () => {
-		expect(turnAheadFromMs({ boundaryMs: 4000, barStartsMs: fast, tempoRatio: 1.5 })).toBe(1000)
+		expect(turnAheadFromMs({ boundaryMs: 8000, barStartsMs: fast.map((ms) => ms * 2), tempoRatio: 2 })).toBe(4000)
 	})
 
 	it('never turns more than six seconds early', () => {
@@ -26,8 +26,9 @@ describe('turnAheadFromMs', () => {
 		expect(turnAheadFromMs({ boundaryMs: 8000, barStartsMs: bars, lead: 'early' })).toBe(4000)
 	})
 
-	it('does not reach back over the previous boundary', () => {
-		expect(turnAheadFromMs({ boundaryMs: 4500, barStartsMs: [0, 4000, 8000], lead: 'early', previousBoundaryMs: 4000 })).toBe(4000)
+	it('leaves the first half of a short view on screen', () => {
+		expect(turnAheadFromMs({ boundaryMs: 4000, barStartsMs: bars, lead: 'early', previousBoundaryMs: 0 })).toBe(2000)
+		expect(turnAheadFromMs({ boundaryMs: 4000, barStartsMs: bars, previousBoundaryMs: 2000 })).toBe(3000)
 	})
 
 	it('falls back to the time rule without bar starts, and to normal for an unknown lead', () => {
@@ -60,6 +61,12 @@ describe('snapAhead', () => {
 		expect(snapAhead({ ...several, ms: 2500 })).toBe(4000)
 		expect(snapAhead({ ...several, ms: 4500 })).toBe(4500)
 		expect(snapAhead({ ...several, ms: 6500 })).toBe(8000)
+	})
+
+	it('shows every one-bar system while it is being sung', () => {
+		const single = { boundariesMs: [2000, 4000, 6000], barStartsMs: bars, lead: 'early' }
+		expect(snapAhead({ ...single, ms: 2000 })).toBe(2000)
+		expect(snapAhead({ ...single, ms: 4100 })).toBe(4100)
 	})
 
 	it('passes on what is no time', () => {

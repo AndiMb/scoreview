@@ -94,7 +94,7 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import Refresh from 'vue-material-design-icons/Refresh.vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { formatMs } from '../lib/viewerFormat.js'
 import { rendererText } from '../lib/viewerTexts.js'
 
@@ -151,9 +151,7 @@ export default {
 	},
 
 	methods: {
-		t(text, vars) {
-			return translate('scoreview', text, vars)
-		},
+		t,
 
 		formatMs,
 	},

@@ -2,11 +2,9 @@ import axios from '@nextcloud/axios'
 import { getFirstDay } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
-import { translate } from '../l10n.js'
+import { t } from '../l10n.js'
 import { createPracticeMeter, localDay, MAX_REPORT_SECONDS, REPORT_INTERVAL_MS, summarize } from '../lib/practiceLog.js'
 import { serverError } from '../lib/serverError.js'
-
-const t = (text, vars) => translate('scoreview', text, vars)
 
 /**
  * The practice log (docs/architecture.md E20): measures practice time,
