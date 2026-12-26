@@ -104,3 +104,31 @@ export function pageStep({ frameLeft, frameWidth, scrollLeft, viewWidth, directi
 	}
 	return scrollLeft > min + 1 ? Math.max(min, scrollLeft - step) : null
 }
+
+/**
+ * Is there anything left to turn to? Asked of the systems as well as of the
+ * scroller: the padding behind the last system still scrolls when its end
+ * has long been in view, and several short systems can stand side by side
+ * at the end without any of them moving the band.
+ *
+ * @param {object} input
+ * @param {number[]} input.frameLefts
+ * @param {number[]} input.frameWidths
+ * @param {number} input.current index of the system at the left edge
+ * @param {number} input.scrollLeft
+ * @param {number} input.maxScrollLeft
+ * @param {number} input.viewWidth
+ * @param {1|-1} input.direction
+ * @param {number} [input.lead]
+ * @return {boolean}
+ */
+export function hasTurn({ frameLefts, frameWidths, current, scrollLeft, maxScrollLeft, viewWidth, direction, lead = 0 }) {
+	const start = Math.max(0, (frameLefts[0] ?? 0) - lead * viewWidth)
+	if (direction > 0 ? scrollLeft >= maxScrollLeft - 1 : scrollLeft <= start + 1) {
+		return false
+	}
+	if (direction < 0 || current < frameLefts.length - 1) {
+		return true
+	}
+	return pageStep({ frameLeft: frameLefts[current], frameWidth: frameWidths[current], scrollLeft, viewWidth, direction, lead }) !== null
+}

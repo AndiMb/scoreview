@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OVERLAP, pageStep, planBandPage, TURN_EDGE } from './bandPaging.js'
+import { hasTurn, OVERLAP, pageStep, planBandPage, TURN_EDGE } from './bandPaging.js'
 
 // A frame three views wide at 1000 px, the view 400 px wide.
 const frame = { frameLeft: 1000, frameWidth: 1200, viewWidth: 400 }
@@ -46,5 +46,29 @@ describe('pageStep', () => {
 
 	it('has no pages in a frame that fits', () => {
 		expect(pageStep({ frameLeft: 0, frameWidth: 300, viewWidth: 400, scrollLeft: 0, direction: 1 })).toBeNull()
+	})
+})
+
+describe('hasTurn', () => {
+	// Two systems of 900 px in a view of 400; 80 px of padding follow the last.
+	const band = { frameLefts: [32, 940], frameWidths: [900, 900], viewWidth: 400, lead: 0.08, maxScrollLeft: 1520 }
+
+	it('has nothing left at the end of the last system, although the padding still scrolls', () => {
+		expect(hasTurn({ ...band, current: 1, scrollLeft: 1440, direction: 1 })).toBe(false)
+		expect(hasTurn({ ...band, current: 1, scrollLeft: 1200, direction: 1 })).toBe(true)
+	})
+
+	it('goes on from the end of an earlier system', () => {
+		expect(hasTurn({ ...band, current: 0, scrollLeft: 532, direction: 1 })).toBe(true)
+	})
+
+	it('has nothing left where the band cannot scroll, with several short systems in view', () => {
+		expect(hasTurn({ frameLefts: [0, 100, 200], frameWidths: [100, 100, 100], viewWidth: 400, lead: 0.08, maxScrollLeft: 0, current: 0, scrollLeft: 0, direction: 1 })).toBe(false)
+	})
+
+	it('has nothing left before the start of the first system', () => {
+		expect(hasTurn({ ...band, current: 0, scrollLeft: 0, direction: -1 })).toBe(false)
+		expect(hasTurn({ ...band, current: 0, scrollLeft: 300, direction: -1 })).toBe(true)
+		expect(hasTurn({ ...band, current: 1, scrollLeft: 908, direction: -1 })).toBe(true)
 	})
 })

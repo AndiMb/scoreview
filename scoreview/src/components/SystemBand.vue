@@ -57,7 +57,7 @@ import axios from '@nextcloud/axios'
 import ScorePage from './ScorePage.vue'
 import { NO_RECTS } from '../composables/useScoreSession.js'
 import { t } from '../l10n.js'
-import { pageForCursor, pageStep, planBandPage } from '../lib/bandPaging.js'
+import { hasTurn, pageForCursor, pageStep, planBandPage } from '../lib/bandPaging.js'
 import { cropsInLoop } from '../lib/loopFocus.js'
 import { BASE_PAGE_WIDTH_PX, parseViewBox } from '../lib/scoreLayout.js'
 import { shouldSuppressAutoScroll, spanInView } from '../lib/scrollPlan.js'
@@ -545,14 +545,17 @@ export default {
 		 * @return {boolean} whether there was anything left that way
 		 */
 		turn(direction) {
-			// Asked of the scroller, not of `current`: several short systems
-			// can stand side by side at the end, and none of them moves the
-			// band any further.
 			const scroller = this.$refs.scroller
-			const room = scroller
-				? (direction > 0 ? scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft : scroller.scrollLeft)
-				: 0
-			if (room <= 1) {
+			if (!scroller || !hasTurn({
+				frameLefts: this.frameLefts,
+				frameWidths: this.frameWidths,
+				current: this.current,
+				scrollLeft: scroller.scrollLeft,
+				maxScrollLeft: scroller.scrollWidth - scroller.clientWidth,
+				viewWidth: this.viewWidth,
+				direction,
+				lead: LEAD,
+			})) {
 				return false
 			}
 			if (!this.step(direction)) {
