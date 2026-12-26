@@ -23,6 +23,9 @@
 		"extends @nextcloud/browserslist-config"
 	],
 	"overrides": {
+		"htmlparser2": {
+			"domutils": "^4.1.0"
+		},
 		"spessasynth_core": "$spessasynth_core",
 		"webdav": {
 			"minimatch": "^11.0.7"
