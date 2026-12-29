@@ -33,6 +33,26 @@ class ScoreConversionMapper extends QBMapper {
 	}
 
 	/**
+	 * Moves the time of a run's next step, if the row still is what the
+	 * caller read - the lock of the sidecar path. One UPDATE with the old
+	 * value in its WHERE: of several processes that read the same row, the
+	 * database lets exactly one through, on every database and without a
+	 * memory cache. The status is part of the comparison so that a row
+	 * finished and restarted within one second is not mistaken for the old.
+	 *
+	 * @return bool whether this caller moved it
+	 */
+	public function moveNextStep(ScoreConversion $conversion, int $to): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('next_step_at', $qb->createNamedParameter($to, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($conversion->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('next_step_at', $qb->createNamedParameter($conversion->getNextStepAt(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter($conversion->getStatus())));
+		return $qb->executeStatement() === 1;
+	}
+
+	/**
 	 * The rows of many files at once, whatever their etag - one query per
 	 * 1000 fileIds (Oracle's IN limit) instead of one per file.
 	 *

@@ -5,23 +5,23 @@ declare(strict_types=1);
 namespace OCA\ScoreView\BackgroundJob;
 
 use OCA\ScoreView\Db\ScoreConversion;
-use OCA\ScoreView\Service\ConversionBackend;
 use OCA\ScoreView\Service\ConversionService;
-use OCA\ScoreView\Service\ConverterException;
-use OCA\ScoreView\Service\SidecarClient;
-use OCA\ScoreView\Service\SidecarException;
+use OCA\ScoreView\Service\SidecarResult;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\QueuedJob;
-use Psr\Log\LoggerInterface;
 
 /**
  * Pollt GENAU EINMAL den Sidecar-Job-Status und reiht sich bei Bedarf selbst
  * per IJobList::scheduleAfter() neu ein, statt innerhalb eines einzigen
  * Laufs bis zu 300s mit sleep() zu blockieren - das wuerde die gesamte
  * Job-Queue der Instanz blockieren. ConvertScoreJob reicht den Sidecar-Job
- * ein und legt diesen Job mit Deadline an; alles Weitere passiert hier, ein
- * Zyklus pro Aufruf.
+ * ein und legt diesen Job mit Deadline an; ein Zyklus pro Aufruf.
+ *
+ * Cron's half of it: while a viewer is open, its status requests take the
+ * same steps (Service\SidecarResult) and are usually quicker. This job then
+ * finds the run ended and is gone; it is what finishes a run whose viewer
+ * was closed.
  */
 class PollConversionJob extends QueuedJob {
 	private const POLL_INTERVAL_SECONDS = 3;
@@ -29,83 +29,50 @@ class PollConversionJob extends QueuedJob {
 	public function __construct(
 		ITimeFactory $time,
 		private ConversionService $conversionService,
-		private SidecarClient $sidecarClient,
+		private SidecarResult $sidecarResult,
 		private IJobList $jobList,
-		private LoggerInterface $logger,
 	) {
 		parent::__construct($time);
+	}
+
+	/**
+	 * The argument for a submitted run - also to find its entry in the list again.
+	 *
+	 * @return array{fileId: int, etag: string, jobId: string, deadline: int}
+	 */
+	public static function argumentFor(ScoreConversion $conversion): array {
+		return [
+			'fileId' => $conversion->getFileId(),
+			'etag' => $conversion->getEtag(),
+			'jobId' => (string)$conversion->getSidecarJob(),
+			'deadline' => $conversion->getSidecarDeadline(),
+		];
 	}
 
 	/**
 	 * @param array{fileId: int, etag: string, jobId: string, deadline: int} $argument
 	 */
 	protected function run($argument): void {
-		$fileId = (int)$argument['fileId'];
-		$etag = (string)$argument['etag'];
-		$jobId = (string)$argument['jobId'];
-		$deadline = (int)$argument['deadline'];
-
-		$conversion = $this->conversionService->find($fileId, $etag);
-		if ($conversion === null) {
+		$conversion = $this->conversionService->find((int)$argument['fileId'], (string)$argument['etag']);
+		if ($conversion === null || $conversion->getStatus() !== ScoreConversion::STATUS_PROCESSING) {
 			// Datei wurde in der Zwischenzeit erneut geschrieben (neuer
-			// etag) oder der Datensatz existiert aus anderem Grund nicht
-			// mehr - nichts mehr zu tun, dieser Poll-Strang ist obsolet.
+			// etag), oder der Lauf ist zu Ende - etwa weil ein offener
+			// Viewer das Ergebnis schon geholt hat.
+			return;
+		}
+		if ($conversion->getSidecarJob() === null && $conversion->getNextStepAt() === 0) {
+			// Submitted before the row knew its job (an update of the app
+			// while a conversion was running).
+			$conversion->setSidecarJob((string)$argument['jobId']);
+			$conversion->setSidecarDeadline((int)$argument['deadline']);
+		}
+		if ($conversion->getSidecarJob() !== (string)$argument['jobId']) {
+			// The score was submitted again since; that run has its own job.
 			return;
 		}
 
-		try {
-			$result = $this->sidecarClient->pollStatus($jobId);
-		} catch (\Throwable $e) {
-			$this->fail($conversion, 'ScoreView: sidecar status request failed for fileId={fileId}: {message}', $e);
-			return;
+		if (!$this->sidecarResult->step($conversion)) {
+			$this->jobList->scheduleAfter(self::class, $this->time->getTime() + self::POLL_INTERVAL_SECONDS, $argument);
 		}
-
-		if ($result['status'] === 'ready') {
-			$this->fetchAndStore($conversion, $result);
-			return;
-		}
-		if ($result['status'] === 'error') {
-			$this->conversionService->markError(
-				$conversion,
-				(string)($result['error'] ?? 'Unknown sidecar error'),
-				SidecarClient::jobErrorCode($result['errorCode'] ?? null),
-			);
-			return;
-		}
-
-		// Noch pending/processing.
-		if ($this->time->getTime() >= $deadline) {
-			$this->conversionService->markError($conversion, 'Sidecar timeout: conversion did not finish in time.', ScoreConversion::ERROR_TIMEOUT);
-			return;
-		}
-		$this->jobList->scheduleAfter(self::class, $this->time->getTime() + self::POLL_INTERVAL_SECONDS, $argument);
-	}
-
-	/**
-	 * @param array{status: string, error?: string, errorCode?: string, files?: array{pages: string[], midi: string, timingJson: string, measuresJson: string, metaJson: string}} $result
-	 */
-	private function fetchAndStore(ScoreConversion $conversion, array $result): void {
-		try {
-			$files = $result['files'] ?? throw new SidecarException('Sidecar reported ready without files.', 0, null, ScoreConversion::ERROR_SIDECAR_REJECTED);
-			$pageSvgs = array_map(fn (string $url) => $this->sidecarClient->fetchFile($url), $files['pages']);
-			$midi = $this->sidecarClient->fetchFile($files['midi']);
-			$timingJson = $this->sidecarClient->fetchFile($files['timingJson']);
-			$measuresJson = $this->sidecarClient->fetchFile($files['measuresJson']);
-			$metaJson = $this->sidecarClient->fetchFile($files['metaJson']);
-			// Diesen Job gibt es nur auf dem Sidecar-Weg (siehe ConvertScoreJob),
-			// die Herkunft steht hier also fest und wird nicht nachgeschlagen.
-			$this->conversionService->markReady($conversion, $pageSvgs, $midi, $timingJson, $measuresJson, $metaJson, ConversionBackend::SIDECAR, null);
-		} catch (\Throwable $e) {
-			$this->fail($conversion, 'ScoreView: conversion failed for fileId={fileId}: {message}', $e);
-		}
-	}
-
-	private function fail(ScoreConversion $conversion, string $logMessage, \Throwable $e): void {
-		$this->logger->error($logMessage, [
-			'fileId' => $conversion->getFileId(),
-			'message' => $e->getMessage(),
-			'exception' => $e,
-		]);
-		$this->conversionService->markError($conversion, $e->getMessage(), ConverterException::codeOf($e));
 	}
 }

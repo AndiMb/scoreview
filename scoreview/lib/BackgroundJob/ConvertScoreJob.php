@@ -16,6 +16,7 @@ use OCA\ScoreView\Service\ScoreFiles;
 use OCA\ScoreView\Service\SidecarBusyException;
 use OCA\ScoreView\Service\SidecarClient;
 use OCA\ScoreView\Service\SidecarException;
+use OCA\ScoreView\Service\SidecarResult;
 use OCA\ScoreView\Service\VariantService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
@@ -43,6 +44,10 @@ use Psr\Log\LoggerInterface;
  * blockierender sleep()-Poll-Loop hier wuerde bis zu 300s lang die gesamte
  * Job-Queue der Instanz belegen). Auf dem lokalen Weg gibt es nichts
  * einzureichen und nichts zu pollen; siehe convertLocally().
+ *
+ * With the sidecar the same steps are also taken by the status requests of an
+ * open viewer, through advance(): the usual cron runs every five minutes, and
+ * a run needs it twice. Which steps those are is again decided by path().
  */
 class ConvertScoreJob extends QueuedJob {
 	// Gesamt-Obergrenze für die Konvertierung inkl. aller Poll-Zyklen in
@@ -70,6 +75,23 @@ class ConvertScoreJob extends QueuedJob {
 	private const MIN_BUSY_DELAY_SECONDS = 15;
 	private const MAX_BUSY_DELAY_SECONDS = 300;
 
+	/**
+	 * How long a status request may go on downloading artifacts. A long score
+	 * is fetched over several requests instead of holding one PHP process
+	 * (and the viewer's answer) for all of its pages.
+	 */
+	private const REQUEST_DOWNLOAD_SECONDS = 5;
+
+	/**
+	 * A score that has just failed is not submitted again from a request
+	 * before this: the viewer asks once more right after an error, and each
+	 * of these questions would otherwise start a run. As long as
+	 * ConversionController::REQUEUE_INTERVAL_SECONDS, so that a visitor's
+	 * retry has been counted by then (S12). A stale run did not fail - it
+	 * may start over at once.
+	 */
+	private const RETRY_ERROR_AFTER_SECONDS = 60;
+
 	public function __construct(
 		ITimeFactory $time,
 		private IRootFolder $rootFolder,
@@ -82,6 +104,7 @@ class ConvertScoreJob extends QueuedJob {
 		private ITempManager $tempManager,
 		private LoggerInterface $logger,
 		private VariantService $variantService,
+		private SidecarResult $sidecarResult,
 	) {
 		parent::__construct($time);
 		// One conversion at a time across all cron processes. A local run
@@ -132,12 +155,72 @@ class ConvertScoreJob extends QueuedJob {
 	 * `base` gets the job's own argument as well: the sidecar path needs it
 	 * to schedule a retry when the sidecar is busy.
 	 *
-	 * @return array{base: \Closure(ScoreConversion, File, array{userId: string, fileId: int, busyRetry: int}): void, variant: \Closure(File, ScoreVariant): void}
+	 * `advance` is what a status request may do for the base. Nothing on the
+	 * local path: a run there is the whole conversion, and no request waits
+	 * for one.
+	 *
+	 * @return array{base: \Closure(ScoreConversion, File, array{userId: string, fileId: int, busyRetry: int}): void, variant: \Closure(File, ScoreVariant): void, advance: \Closure(File, string, bool): void}
 	 */
 	private function path(): array {
 		return $this->backend->isLocal()
-			? ['base' => $this->convertLocally(...), 'variant' => $this->convertVariantLocally(...)]
-			: ['base' => $this->submitToSidecar(...), 'variant' => $this->convertVariantInSidecar(...)];
+			? ['base' => $this->convertLocally(...), 'variant' => $this->convertVariantLocally(...), 'advance' => static function (): void {
+			}]
+			: ['base' => $this->submitToSidecar(...), 'variant' => $this->convertVariantInSidecar(...), 'advance' => $this->advanceInSidecar(...)];
+	}
+
+	/**
+	 * Takes the next step of a conversion from within a viewer's status
+	 * request, if there is one that needs no waiting - so that an open viewer
+	 * gets its score without cron. Everything stays listed for cron as well;
+	 * whoever comes first takes the step (ConversionService::claim()).
+	 *
+	 * The outcome is in the row; the caller reads it again. Nothing is thrown.
+	 *
+	 * @param string $userId whose file tree the listed job names, as queued
+	 * @param bool $mayStart whether a new run may be started, not only a
+	 *                       running one continued - ConversionController decides (a visitor's allowance, S12)
+	 */
+	public function advance(File $node, string $userId, bool $mayStart): void {
+		try {
+			$this->path()['advance']($node, $userId, $mayStart);
+		} catch (\Throwable $e) {
+			// Cron has the same step still listed.
+			$this->logger->error('ScoreView: a status request could not advance fileId={fileId}: {message}', [
+				'fileId' => $node->getId(),
+				'message' => $e->getMessage(),
+				'exception' => $e,
+			]);
+		}
+	}
+
+	private function advanceInSidecar(File $node, string $userId, bool $mayStart): void {
+		$fileId = $node->getId();
+		$conversion = $this->conversionService->find($fileId, $node->getEtag());
+
+		if ($conversion !== null && $conversion->getStatus() === ScoreConversion::STATUS_PROCESSING && $conversion->getSidecarJob() !== null) {
+			$listed = PollConversionJob::argumentFor($conversion);
+			if ($this->sidecarResult->step($conversion, self::REQUEST_DOWNLOAD_SECONDS)) {
+				$this->jobList->remove(PollConversionJob::class, $listed);
+			}
+			return;
+		}
+
+		$due = $conversion !== null && $this->conversionService->isDueForSubmission($conversion);
+		if (!$due && (!$mayStart || !$this->conversionService->needsConversion($conversion) || $this->hasJustFailed($conversion))) {
+			return;
+		}
+		if ($this->beginRun($node, $conversion, $userId, $fileId, 0)) {
+			// This request did what the listed job was for. Left in the list,
+			// it would run a score that failed a second time.
+			$this->jobList->remove(self::class, ['userId' => $userId, 'fileId' => $fileId]);
+		}
+	}
+
+	private function hasJustFailed(?ScoreConversion $conversion): bool {
+		return $conversion !== null
+			&& $conversion->getStatus() === ScoreConversion::STATUS_ERROR
+			&& $conversion->getErrorCode() !== ScoreConversion::ERROR_STALE
+			&& $this->time->getTime() - $conversion->getUpdatedAt()->getTimestamp() < self::RETRY_ERROR_AFTER_SECONDS;
 	}
 
 	/**
@@ -238,46 +321,86 @@ class ConvertScoreJob extends QueuedJob {
 			return;
 		}
 
-		$etag = $node->getEtag();
-		$conversion = $this->conversionService->find($fileId, $etag);
+		$conversion = $this->conversionService->find($fileId, $node->getEtag());
 		if ($conversion !== null) {
 			// Der eigene Neuversuch findet den Datensatz absichtlich auf
 			// `pending` vor (markWaiting() unten) - der Guard gilt fuer ihn nur
 			// umgekehrt: Steht der Datensatz NICHT mehr auf pending, hat ihn
 			// inzwischen jemand anders uebernommen (Neu konvertieren, ein neuer
-			// Upload, der Statusendpunkt nach stale), und dieser Versuch ist
-			// hinfaellig.
+			// Upload, der Statusendpunkt nach stale, ein offener Viewer), und
+			// dieser Versuch ist hinfaellig. Ebenso, wenn ein Viewer den
+			// Neuversuch schon gemacht hat und wieder abgewiesen wurde: Dann
+			// steht `next_step_at` in der Zukunft, und dafuer ist ein eigener
+			// Job eingereiht.
 			if ($busyRetry > 0) {
-				if ($conversion->getStatus() !== ScoreConversion::STATUS_PENDING) {
+				if ($conversion->getStatus() !== ScoreConversion::STATUS_PENDING || $conversion->getNextStepAt() > $this->time->getTime()) {
 					return;
 				}
-			} elseif (!$this->conversionService->needsConversion($conversion)) {
+			} elseif (!$this->conversionService->needsConversion($conversion)
+				&& ($this->backend->isLocal() || !$this->conversionService->isDueForSubmission($conversion))) {
 				// Bereits angestoßen oder fertig (z.B. NodeCreatedEvent UND
 				// NodeWrittenEvent für denselben Upload, oder Status-Endpunkt hat
 				// zwischenzeitlich schon selbst nachgelegt) - nicht doppelt tun.
 				// "ready" allein reicht dafuer nicht: ein Datensatz kann ready
 				// UND veraltet sein (ConversionService::isCurrent()), und genau
 				// fuer diesen Fall reicht der Statusendpunkt den Job ein.
+				if (!$this->backend->isLocal() && $this->isBeingSubmitted($conversion)) {
+					// By a request, right now. Should that process die before
+					// the sidecar has the score, this entry is all that is
+					// left of the run - so it looks again afterwards.
+					$this->jobList->scheduleAfter(self::class, $conversion->getNextStepAt(), $argument);
+				}
 				return;
 			}
+		} elseif ($busyRetry > 0) {
+			// Der Datensatz ist weg (Neu konvertieren, neue Fassung der
+			// Datei mit anderem etag) - wer ihn verworfen hat, hat auch
+			// einen eigenen Job eingereiht.
+			return;
 		}
+
+		$this->beginRun($node, $conversion, $userId, $fileId, $busyRetry);
+	}
+
+	private function isBeingSubmitted(ScoreConversion $conversion): bool {
+		return $conversion->getStatus() === ScoreConversion::STATUS_PROCESSING
+			&& $conversion->getSidecarJob() === null
+			&& $conversion->getNextStepAt() > $this->time->getTime();
+	}
+
+	/**
+	 * Runs a conversion the caller has found to be needed - the job in cron
+	 * and, on the sidecar path, a status request (advance()). There both may
+	 * come at once, so the row is claimed first; on the local path only the
+	 * job gets here, one at a time.
+	 *
+	 * @param ?ScoreConversion $conversion the row as the caller read it
+	 * @return bool false when another process was quicker
+	 */
+	private function beginRun(File $node, ?ScoreConversion $conversion, string $userId, int $fileId, int $busyRetry): bool {
+		$shared = !$this->backend->isLocal();
 		if ($conversion === null) {
-			if ($busyRetry > 0) {
-				// Der Datensatz ist weg (Neu konvertieren, neue Fassung der
-				// Datei mit anderem etag) - wer ihn verworfen hat, hat auch
-				// einen eigenen Job eingereiht.
-				return;
+			$conversion = $this->conversionService->createPending($fileId, $node->getEtag(), $shared);
+			if ($conversion === null) {
+				return false;
 			}
-			$conversion = $this->conversionService->createPending($fileId, $etag);
+		} elseif ($shared && !$this->conversionService->claim($conversion)) {
+			return false;
+		}
+		// A row turned away before keeps its count, whoever submits it again;
+		// the job's own argument is what a row from before the column has.
+		if ($conversion->getStatus() === ScoreConversion::STATUS_PENDING) {
+			$busyRetry = max($busyRetry, $conversion->getBusyRetries());
 		}
 
 		if (ConversionConfig::exceedsMaxScoreBytes($this->appConfig, $node->getSize())) {
 			$this->conversionService->markError($conversion, $this->tooLargeMessage($node), ScoreConversion::ERROR_TOO_LARGE);
-			return;
+			return true;
 		}
 
 		$this->conversionService->markProcessing($conversion);
 		$this->path()['base']($conversion, $node, ['userId' => $userId, 'fileId' => $fileId, 'busyRetry' => $busyRetry]);
+		return true;
 	}
 
 	/**
@@ -304,12 +427,11 @@ class ConvertScoreJob extends QueuedJob {
 			return;
 		}
 
-		$this->jobList->add(PollConversionJob::class, [
-			'fileId' => $fileId,
-			'etag' => $node->getEtag(),
-			'jobId' => $jobId,
-			'deadline' => $this->time->getTime() + self::MAX_TOTAL_SECONDS,
-		]);
+		if (!$this->conversionService->keepClaim($conversion)) {
+			return;
+		}
+		$this->conversionService->markSubmitted($conversion, $jobId, $this->time->getTime() + self::MAX_TOTAL_SECONDS);
+		$this->jobList->add(PollConversionJob::class, PollConversionJob::argumentFor($conversion));
 	}
 
 	/**
@@ -338,7 +460,7 @@ class ConvertScoreJob extends QueuedJob {
 			return;
 		}
 		$delay = max(self::MIN_BUSY_DELAY_SECONDS, min(self::MAX_BUSY_DELAY_SECONDS, $e->getRetryAfterSeconds()));
-		$this->conversionService->markWaiting($conversion);
+		$this->conversionService->markWaiting($conversion, $delay, $busyRetry + 1);
 		$this->jobList->scheduleAfter(self::class, $this->time->getTime() + $delay, [
 			'userId' => $userId,
 			'fileId' => $fileId,

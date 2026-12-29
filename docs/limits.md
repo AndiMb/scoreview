@@ -41,6 +41,12 @@ Derived from this:
   the test instance against the sidecar's API, on `parts-test.mscz` (3 pages,
   five staves): 1.4–2.5 s with the engine, 30–32 s with MuseScore itself, the
   same score in the same container.
+- **From the click to visible notes on the sidecar path, without any cron
+  run:** 2.9 s for one page and 3.6 s for 28 pages with the engine, 11.7 s and
+  156 s with MuseScore itself. Measured in the browser on the test instance,
+  sidecar next to it; a sidecar behind a slower connection adds the transfer
+  of the pages. The viewer asks every 2 s at first and every 15 s later on,
+  so a long conversion shows up to 15 s after it is done.
 - **Locally, about 0.45 s of that is base load** – process start plus
   instantiation of the Wasm module. The actual conversion takes 0.4–0.8 s,
   i.e. about 0.1 s per page. The local path wins mainly because it does not

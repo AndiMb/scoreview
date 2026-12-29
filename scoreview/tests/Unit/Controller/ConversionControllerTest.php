@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\ScoreView\Tests\Unit\Controller;
 
+use OCA\ScoreView\BackgroundJob\ConvertScoreJob;
 use OCA\ScoreView\Controller\ConversionController;
 use OCA\ScoreView\Db\ScoreConversion;
 use OCA\ScoreView\Http\ArtifactResponse;
@@ -63,6 +64,7 @@ class ConversionControllerTest extends TestCase {
 	private SoundFontService&MockObject $soundFont;
 	private ConversionBackend&MockObject $backend;
 	private LocalConverter&MockObject $localConverter;
+	private ConvertScoreJob&MockObject $convertJob;
 	/** @var array<string, int> */
 	private array $requeueStore = [];
 
@@ -73,6 +75,8 @@ class ConversionControllerTest extends TestCase {
 			->disableOriginalConstructor()
 			->onlyMethods(array_values(array_diff(get_class_methods(ConversionService::class), ['__construct', 'isServable'])))
 			->getMock();
+		$this->conversionService->method('claim')->willReturn(true);
+		$this->convertJob = $this->createMock(ConvertScoreJob::class);
 		$this->clientFallback = $this->createMock(ClientFallback::class);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->directAccess = $this->createMock(DirectAccessContext::class);
@@ -107,6 +111,7 @@ class ConversionControllerTest extends TestCase {
 			$this->cacheFactory ?? $this->noCache(),
 			$this->directAccess,
 			$this->quota,
+			$this->convertJob,
 		);
 	}
 

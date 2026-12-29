@@ -1,4 +1,4 @@
-<!-- translation-of: troubleshooting.md sha256:d6490149cd14 -->
+<!-- translation-of: troubleshooting.md sha256:ac21f09c8fa3 -->
 # Troubleshooting
 
 [English](troubleshooting.md) · **Deutsch** — Die englische Fassung ist maßgeblich.
@@ -420,22 +420,31 @@ einer dünnen Linie ein; ein Tipp auf die Linie holt sie zurück. Darüber hinau
 
 ## Eine Partitur braucht beim ersten Öffnen Minuten
 
-Sie geht am Ende auf, nur spät, und beim nächsten Mal sofort. Das ist kein
-Fehler: Wer eine Partitur ohne Konvertierung öffnet, reiht die Konvertierung
-ein, und Cron führt sie beim nächsten Durchgang aus – mit dem üblichen
-5-Minuten-Cron bis zu 5 Minuten später, auf dem Sidecar-Weg meist einen
-Durchgang mehr. Nach zwei Minuten sagt der Viewer währenddessen, dass das erste
-Öffnen dauern kann.
+Sie geht am Ende auf, nur spät, und beim nächsten Mal sofort.
 
-Ein eigener Background-Job-Worker für die Jobs von ScoreView beseitigt die
-Wartezeit; siehe
+**Auf dem lokalen Weg** ist das kein Fehler: Wer eine Partitur ohne
+Konvertierung öffnet, reiht die Konvertierung ein, und Cron führt sie beim
+nächsten Durchgang aus – mit dem üblichen 5-Minuten-Cron bis zu 5 Minuten
+später. Nach zwei Minuten sagt der Viewer währenddessen, dass das erste Öffnen
+dauern kann.
+
+**Auf dem Sidecar-Weg** bringt der offene Viewer die Konvertierung selbst voran
+und wartet nicht auf Cron. Minuten bedeuten dann eine lange Partitur mit
+MuseScore als Renderer (rund 6 s pro Seite, siehe
+[Grenzen](limits.de.md#gemessene-werte)), einen Sidecar, der mit anderen
+Partituren beschäftigt ist, oder einen Viewer in einem Tab im Hintergrund: Eine
+verborgene Seite fragt nicht nach, dann bringt Cron die Konvertierung zu Ende.
+
+Ein eigener Background-Job-Worker für die Jobs von ScoreView beseitigt das
+Warten auf Cron; siehe
 [Installation, Schritt 5](installation.de.md#optional-neue-partituren-öffnen-ohne-auf-cron-zu-warten).
 Geht die Partitur nie auf, siehe den nächsten Abschnitt.
 
 ## Die Konvertierung kommt nicht voran
 
-Background-Jobs laufen nicht. Nextclouds Default-Modus `ajax` reicht nicht
-zuverlässig; es braucht `cron` **und** einen echten Cron-Aufruf von `cron.php`:
+Background-Jobs laufen nicht. Auf dem lokalen Weg wird dann keine Partitur
+konvertiert, auf dem Sidecar-Weg nur, was jemand geöffnet hält. Nextclouds
+Default-Modus `ajax` reicht nicht zuverlässig; es braucht `cron` **und** einen echten Cron-Aufruf von `cron.php`:
 
 ```sh
 occ background:cron
