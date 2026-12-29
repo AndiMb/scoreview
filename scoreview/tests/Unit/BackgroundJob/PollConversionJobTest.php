@@ -10,6 +10,7 @@ use OCA\ScoreView\Service\ConversionBackend;
 use OCA\ScoreView\Service\ConversionService;
 use OCA\ScoreView\Service\SidecarClient;
 use OCA\ScoreView\Service\SidecarException;
+use OCA\ScoreView\Service\SidecarResult;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,6 +41,8 @@ class PollConversionJobTest extends TestCase {
 
 	protected function setUp(): void {
 		$this->conversionService = $this->createMock(ConversionService::class);
+		$this->conversionService->method('claim')->willReturn(true);
+		$this->conversionService->method('keepClaim')->willReturn(true);
 		$this->sidecarClient = $this->createMock(SidecarClient::class);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->time = $this->createMock(ITimeFactory::class);
@@ -50,9 +53,8 @@ class PollConversionJobTest extends TestCase {
 		return new PollConversionJob(
 			$this->time,
 			$this->conversionService,
-			$this->sidecarClient,
+			new SidecarResult($this->time, $this->conversionService, $this->sidecarClient, $this->createMock(LoggerInterface::class)),
 			$this->jobList,
-			$this->createMock(LoggerInterface::class),
 		);
 	}
 
@@ -111,10 +113,18 @@ class PollConversionJobTest extends TestCase {
 		// Die Herkunft steht hier fest: diesen Job gibt es nur auf dem
 		// Sidecar-Weg. Wird sie je nachgeschlagen statt gesetzt, faellt es hier auf.
 		$this->conversionService->expects($this->once())
-			->method('markReady')
-			->with($conversion, ['inhalt'], 'inhalt', 'inhalt', 'inhalt', 'inhalt', ConversionBackend::SIDECAR, null);
+			->method('finishArtifacts')
+			->with($conversion, 1, 'inhalt', ConversionBackend::SIDECAR, null);
+		$written = [];
+		$this->conversionService->method('writeArtifact')->willReturnCallback(static function ($c, string $name, string $content) use (&$written): void {
+			$written[$name] = $content;
+		});
 
 		$this->laufenLassen($this->argument());
+
+		ksort($written);
+		$this->assertSame(['measures', 'meta', 'midi', 'page-1', 'timing'], array_keys($written));
+		$this->assertSame(['inhalt'], array_values(array_unique($written)));
 	}
 
 	// --- Unerwartete Antworten ---------------------------------------------

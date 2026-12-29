@@ -39,6 +39,16 @@ use OCP\DB\Types;
  * @method void setPageCount(?int $pageCount)
  * @method ?int getMeasureCount()
  * @method void setMeasureCount(?int $measureCount)
+ * @method int getNextStepAt()
+ * @method void setNextStepAt(int $nextStepAt)
+ * @method ?string getSidecarJob()
+ * @method void setSidecarJob(?string $sidecarJob)
+ * @method int getSidecarDeadline()
+ * @method void setSidecarDeadline(int $sidecarDeadline)
+ * @method int getFetchedFiles()
+ * @method void setFetchedFiles(int $fetchedFiles)
+ * @method int getBusyRetries()
+ * @method void setBusyRetries(int $busyRetries)
  * @method \DateTime getCreatedAt()
  * @method void setCreatedAt(\DateTime $createdAt)
  * @method \DateTime getUpdatedAt()
@@ -124,6 +134,17 @@ class ScoreConversion extends Entity {
 	 */
 	protected $pageCount;
 	protected $measureCount;
+	/**
+	 * The state of a run on the sidecar path between two steps, whoever
+	 * takes them - cron or a viewer's status request. Written only through
+	 * ConversionService; what each means is in
+	 * Migration\Version000103Date20261229120000.
+	 */
+	protected $nextStepAt = 0;
+	protected $sidecarJob;
+	protected $sidecarDeadline = 0;
+	protected $fetchedFiles = 0;
+	protected $busyRetries = 0;
 	protected $createdAt;
 	protected $updatedAt;
 
@@ -132,6 +153,10 @@ class ScoreConversion extends Entity {
 		$this->addType('formatVersion', Types::INTEGER);
 		$this->addType('pageCount', Types::INTEGER);
 		$this->addType('measureCount', Types::INTEGER);
+		$this->addType('nextStepAt', Types::INTEGER);
+		$this->addType('sidecarDeadline', Types::INTEGER);
+		$this->addType('fetchedFiles', Types::INTEGER);
+		$this->addType('busyRetries', Types::INTEGER);
 		$this->addType('createdAt', Types::DATETIME);
 		$this->addType('updatedAt', Types::DATETIME);
 	}

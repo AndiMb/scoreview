@@ -281,8 +281,10 @@ files remain untouched; then
 Conversions run as a background job. Nextcloud's default mode `ajax` is not
 reliable enough for this: jobs visibly stay at `pending` if no page request
 triggers them. After two minutes the viewer says that the first opening can
-take a while and points to cron; after half an hour it gives up – so without a
-running cron, a score cannot be opened at all.
+take a while and points to cron; after half an hour it gives up – so on the
+local path a score cannot be opened at all without a running cron. On the
+sidecar path an open viewer moves its conversion along itself; cron is still
+needed when the viewer is closed early, for uploads and for cleaning up.
 
 ```sh
 occ background:cron
@@ -295,14 +297,15 @@ long ago.
 
 ### Optional: open new scores without waiting for cron
 
-Opening a score that has no conversion yet only *queues* the conversion, and
-cron picks it up on its next run. With the usual 5-minute cron, the first
+On the local path, opening a score that has no conversion yet only *queues*
+the conversion, and cron picks it up on its next run. On the sidecar path the
+open viewer takes the steps itself. With the usual 5-minute cron, the first
 opening of a new score therefore waits:
 
 | Conversion path | Without a worker | With a worker |
 |---|---|---|
 | Local | 0–5 min until the next cron run, plus the conversion | about 1 s, plus the conversion |
-| Sidecar | usually one more cron run for the result, so about 5–10 min | about 1 s, plus the conversion; the sidecar is asked every few seconds |
+| Sidecar | a few seconds, plus the conversion | the same – no worker needed |
 
 The conversion itself takes about a second on the local path and 6 s per page
 on the sidecar path (see [Limits](limits.md#measured-values)). A score that
@@ -310,8 +313,8 @@ was uploaded after ScoreView was installed is usually converted already,
 because the upload queues it as well. The wait hits existing files, and every
 score once more after an update that changes the cached format.
 
-Nextcloud's `occ background-job:worker` removes the wait. Given job classes, it
-runs only those and checks for new ones every second; cron keeps running all
+Nextcloud's `occ background-job:worker` removes the wait for cron. Given job
+classes, it runs only those and checks for new ones every second; cron keeps running all
 other jobs. Try it by hand first (adjust the path to your installation):
 
 ```sh

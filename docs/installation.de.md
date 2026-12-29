@@ -1,4 +1,4 @@
-<!-- translation-of: installation.md sha256:04c304b8b796 -->
+<!-- translation-of: installation.md sha256:d6b6599c4443 -->
 # Installation und Konfiguration
 
 [English](installation.md) · **Deutsch** — Die englische Fassung ist maßgeblich.
@@ -284,7 +284,10 @@ Konvertierungen laufen als Background-Job. Nextclouds Default-Modus `ajax`
 reicht dafür nicht zuverlässig: Jobs bleiben sichtbar auf `pending` stehen, wenn
 kein Seitenaufruf sie anstößt. Nach zwei Minuten sagt der Viewer, dass das
 erste Öffnen dauern kann, und verweist auf Cron; nach einer halben Stunde gibt
-er auf – eine Partitur lässt sich ohne laufenden Cron also gar nicht öffnen.
+er auf – auf dem lokalen Weg lässt sich eine Partitur ohne laufenden Cron also
+gar nicht öffnen. Auf dem Sidecar-Weg bringt ein offener Viewer seine
+Konvertierung selbst voran; Cron braucht es weiterhin, wenn der Viewer früh
+geschlossen wird, für Uploads und zum Aufräumen.
 
 ```sh
 occ background:cron
@@ -297,14 +300,16 @@ ist.
 
 ### Optional: neue Partituren öffnen, ohne auf Cron zu warten
 
-Wer eine Partitur ohne fertige Konvertierung öffnet, stellt die Konvertierung
-nur in die *Warteschlange*; Cron holt sie beim nächsten Lauf ab. Mit dem
-üblichen 5-Minuten-Cron wartet das erste Öffnen einer neuen Partitur deshalb:
+Auf dem lokalen Weg stellt das Öffnen einer Partitur ohne fertige
+Konvertierung die Konvertierung nur in die *Warteschlange*; Cron holt sie beim
+nächsten Lauf ab. Auf dem Sidecar-Weg macht der offene Viewer die Schritte
+selbst. Mit dem üblichen 5-Minuten-Cron wartet das erste Öffnen einer neuen
+Partitur deshalb:
 
 | Konvertierungsweg | Ohne Worker | Mit Worker |
 |---|---|---|
 | Lokal | 0–5 min bis zum nächsten Cron-Lauf, plus die Konvertierung | etwa 1 s, plus die Konvertierung |
-| Sidecar | meist ein weiterer Cron-Lauf für das Ergebnis, also etwa 5–10 min | etwa 1 s, plus die Konvertierung; der Sidecar wird alle paar Sekunden gefragt |
+| Sidecar | wenige Sekunden, plus die Konvertierung | ebenso – kein Worker nötig |
 
 Die Konvertierung selbst dauert auf dem lokalen Weg etwa eine Sekunde, auf dem
 Sidecar-Weg 6 s pro Seite (siehe [Grenzen](limits.de.md#gemessene-werte)). Eine
@@ -313,7 +318,7 @@ schon konvertiert, weil auch das Hochladen sie einreiht. Die Wartezeit trifft
 vorhandene Dateien, und jede Partitur noch einmal nach einem Update, das das
 Format des Caches ändert.
 
-Nextclouds `occ background-job:worker` beseitigt die Wartezeit. Mit
+Nextclouds `occ background-job:worker` beseitigt das Warten auf Cron. Mit
 Job-Klassen als Argumenten führt er nur diese aus und sieht jede Sekunde nach
 neuen; Cron führt alle anderen Jobs weiter aus. Zuerst von Hand ausprobieren
 (Pfad an die eigene Installation anpassen):

@@ -99,6 +99,7 @@ class ConversionController extends Controller {
 		ICacheFactory $cacheFactory,
 		private DirectAccessContext $directAccess,
 		private ShareConversionQuota $shareQuota,
+		private ConvertScoreJob $convertJob,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 		$this->requeueCache = $cacheFactory->isAvailable() ? $cacheFactory->createDistributed('scoreview-requeue') : null;
@@ -140,13 +141,27 @@ class ConversionController extends Controller {
 			return $this->pendingOrClient($fileId, $node);
 		}
 
+		// An open viewer is what carries the conversion on between two cron
+		// runs, or without any: each poll takes the next step, where there is
+		// one that needs no waiting. Which steps those are, and whether the
+		// path has any, is ConvertScoreJob's to know (E3).
+		if (!$this->conversionService->isStale($conversion) && $this->isRunning($conversion)) {
+			$this->advance($node, false);
+			$conversion = $this->conversionService->find($fileId, $etag);
+			if ($conversion === null) {
+				return $this->pendingOrClient($fileId, $node);
+			}
+		}
+
 		// Der Lauf, der diesen Datensatz hielt, ist gestorben (siehe
 		// ConversionService::isStale). Kein eigener Zweig und kein fuenfter
 		// Status: markError() schreibt in dieselbe Entity, die gleich darauf
 		// gelesen wird - der Datensatz faellt damit in den error-Zweig unten,
 		// der ohnehin schon einen neuen Versuch einreiht. Kommt der Cron
 		// zurueck, konvertiert die Partitur beim naechsten Durchgang.
-		if ($this->conversionService->isStale($conversion)) {
+		// Claimed first: of several viewers that find it, one declares it dead -
+		// a second would do so to the run the first has already started.
+		if ($this->conversionService->isStale($conversion) && $this->conversionService->claim($conversion)) {
 			$this->conversionService->markError(
 				$conversion,
 				'The conversion run never finished.',
@@ -187,6 +202,8 @@ class ConversionController extends Controller {
 			if (!$this->retryConversion($fileId)) {
 				return $this->quotaExceeded();
 			}
+			// The body still tells the error; the next poll sees the new run.
+			$this->advance($node, true);
 		} elseif ($conversion->getStatus() === ScoreConversion::STATUS_READY) {
 			if (!$this->conversionService->isCurrent($conversion)) {
 				// Aeltere Cache-Formatversion (oder, auf dem lokalen Weg, eine
@@ -272,7 +289,7 @@ class ConversionController extends Controller {
 
 		$conversion = $this->conversionService->find($fileId, $node->getEtag());
 		if ($conversion !== null
-			&& in_array($conversion->getStatus(), [ScoreConversion::STATUS_PENDING, ScoreConversion::STATUS_PROCESSING], true)
+			&& $this->isRunning($conversion)
 			&& !$this->conversionService->isStale($conversion)) {
 			// Laeuft ohnehin gerade - nichts verwerfen, sonst schriebe der
 			// laufende Job sein Ergebnis auf eine geloeschte Zeile und die
@@ -289,6 +306,29 @@ class ConversionController extends Controller {
 		$this->conversionService->deleteAllForFile($fileId);
 		$this->queueConversion($fileId);
 		return new JSONResponse(['status' => ScoreConversion::STATUS_PENDING]);
+	}
+
+	private function isRunning(ScoreConversion $conversion): bool {
+		return in_array($conversion->getStatus(), [ScoreConversion::STATUS_PENDING, ScoreConversion::STATUS_PROCESSING], true);
+	}
+
+	/**
+	 * The next step of this score's conversion, within this request.
+	 *
+	 * A new run needs `$mayStart`, and for a visitor a listed job besides:
+	 * what is listed has been counted against the link's allowance (or was
+	 * queued by a member), see retryConversion() - which also says yes
+	 * without queueing anything while its throttle holds.
+	 */
+	private function advance(File $node, bool $mayStart): void {
+		$userId = $this->fileResolver->attributionUserId();
+		if ($userId === null) {
+			return;
+		}
+		if ($mayStart && $this->directAccess->shareGrant() !== null) {
+			$mayStart = $this->jobList->has(ConvertScoreJob::class, ['userId' => $userId, 'fileId' => $node->getId()]);
+		}
+		$this->convertJob->advance($node, $userId, $mayStart);
 	}
 
 	/** Reiht eine (Neu-)Konvertierung ein - Idempotenz/Ueberspringen bereits laufender Jobs regelt ConvertScoreJob selbst. */
@@ -408,6 +448,7 @@ class ConversionController extends Controller {
 		if (!$this->retryConversion($fileId)) {
 			return $this->quotaExceeded();
 		}
+		$this->advance($node, true);
 		return new JSONResponse(['status' => ScoreConversion::STATUS_PENDING]);
 	}
 

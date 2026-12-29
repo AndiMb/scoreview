@@ -1,4 +1,4 @@
-<!-- translation-of: limits.md sha256:e9741d53f9f2 -->
+<!-- translation-of: limits.md sha256:99b99f0a53ef -->
 # Grenzwerte und bekannte Einschränkungen
 
 [English](limits.md) · **Deutsch** — Die englische Fassung ist maßgeblich.
@@ -39,6 +39,13 @@ Daraus abgeleitet:
   der Testinstanz gegen die API des Sidecars, an `parts-test.mscz` (3 Seiten,
   fünf Notenzeilen): 1,4–2,5 s mit der Engine, 30–32 s mit MuseScore selbst –
   dieselbe Partitur im selben Container.
+- **Vom Klick bis zu sichtbaren Noten auf dem Sidecar-Weg, ganz ohne
+  Cron-Lauf:** 2,9 s bei einer Seite und 3,6 s bei 28 Seiten mit der Engine,
+  11,7 s und 156 s mit MuseScore selbst. Gemessen im Browser auf der
+  Testinstanz, der Sidecar direkt daneben; hinter einer langsameren Verbindung
+  kommt die Übertragung der Seiten dazu. Der Viewer fragt anfangs alle 2 s,
+  später alle 15 s, eine lange Konvertierung erscheint also bis zu 15 s nach
+  ihrem Ende.
 - **Lokal sind rund 0,45 s davon Grundlast** – Prozessstart plus Instanziierung
   des Wasm-Moduls. Die eigentliche Konvertierung dauert 0,4–0,8 s, also
   etwa 0,1 s pro Seite. Der lokale Weg gewinnt vor allem, weil er keine

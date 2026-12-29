@@ -14,6 +14,7 @@ use OCA\ScoreView\Service\LocalConverterException;
 use OCA\ScoreView\Service\SidecarBusyException;
 use OCA\ScoreView\Service\SidecarClient;
 use OCA\ScoreView\Service\SidecarException;
+use OCA\ScoreView\Service\SidecarResult;
 use OCA\ScoreView\Service\VariantService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
@@ -52,7 +53,8 @@ class ConvertScoreJobTest extends TestCase {
 		// Doubled except for needsConversion(): the job's guard is that rule.
 		$this->conversionService = $this->getMockBuilder(ConversionService::class)
 			->disableOriginalConstructor()
-			->onlyMethods(['find', 'createPending', 'markProcessing', 'markError', 'markWaiting', 'markReady', 'readArtifact', 'isCurrent'])
+			->onlyMethods(['find', 'createPending', 'markProcessing', 'markError', 'markWaiting', 'markReady', 'readArtifact', 'isCurrent',
+				'claim', 'keepClaim', 'markSubmitted', 'isDueForSubmission'])
 			->getMock();
 		$this->sidecarClient = $this->createMock(SidecarClient::class);
 		$this->localConverter = $this->createMock(LocalConverter::class);
@@ -73,6 +75,8 @@ class ConvertScoreJobTest extends TestCase {
 		$this->rootFolder->method('getUserFolder')->willReturn($folder);
 
 		$this->conversionService->method('find')->willReturnCallback(fn () => $this->gefunden);
+		$this->conversionService->method('claim')->willReturn(true);
+		$this->conversionService->method('keepClaim')->willReturn(true);
 		$this->conversionService->method('createPending')->willReturn(new ScoreConversion());
 		$this->appConfig->method('getValueInt')->willReturnCallback(
 			static fn (string $app, string $key, int $default = 0) => $default,
@@ -97,6 +101,7 @@ class ConvertScoreJobTest extends TestCase {
 			$this->tempManager,
 			$this->createMock(LoggerInterface::class),
 			$this->variantService,
+			$this->createMock(SidecarResult::class),
 		);
 	}
 

@@ -199,6 +199,40 @@ und überlässt das Abholen `PollConversionJob` – ein blockierender Poll-Loop
 würde sonst bis zu 300 s die gesamte Job-Queue der Instanz belegen. Auf dem
 lokalen Weg gibt es nichts zu pollen: Der Kindprozess läuft gemessen 0,7–2,9 s
 mit harter Zeitgrenze, und der Job schreibt das Ergebnis selbst in den Cache.
+
+**Auf dem Sidecar-Weg treibt der offene Viewer den Lauf voran.** Cron läuft
+üblicherweise alle fünf Minuten, und ein Lauf braucht ihn zweimal – einmal zum
+Einreichen, einmal zum Abholen. Deshalb macht jede Statusabfrage den nächsten
+Schritt selbst, wenn einer ansteht, der kein Warten verlangt
+(`ConvertScoreJob::advance()`): einreichen, einmal nach dem Stand fragen,
+fertige Artefakte holen. Welche Schritte das sind, entscheidet wie alles am Weg
+`ConvertScoreJob::path()` (E3); auf dem lokalen Weg sind es keine, denn dort
+ist ein Schritt schon die ganze Konvertierung. Die Regeln dazu:
+
+- **Keine Anfrage wartet auf die Konvertierung.** Das Längste in einem Schritt
+  ist eine einzelne Anfrage an den Sidecar (höchstens 30 s, im Normalfall
+  Millisekunden). Artefakte holt eine Statusabfrage höchstens 5 s lang und
+  schreibt sie einzeln in den Cache; den Rest holt die nächste, ab
+  `fetched_files`. Bis zum Abschluss steht die Zeile nicht auf `ready`, es wird
+  also nie etwas Halbes ausgeliefert.
+- **Einer zur Zeit, ohne verteilten Cache.** Jeder Schritt wird zuerst
+  beansprucht: ein einzelnes `UPDATE`, das `next_step_at` vorrückt und den
+  gelesenen alten Wert in seiner Bedingung trägt
+  (`ScoreConversionMapper::moveNextStep()`). Lesen mehrere Browser oder Cron
+  dieselbe Zeile, lässt die Datenbank genau einen durch; für eine neue Zeile
+  tut das der eindeutige Index. Ein Anspruch gilt 120 s. Stirbt sein Prozess,
+  macht danach der Nächste weiter.
+- **`next_step_at` ist zugleich die Wartezeit.** Nach einem „noch nicht“ fragt
+  eine Sekunde lang niemand mehr den Sidecar, auch nicht ein ganzer Chor, der
+  dieselbe Partitur öffnet. Nach einem 503 reicht bis zum Ende von
+  `Retry-After` niemand erneut ein.
+- **Cron bleibt das Netz.** Die Jobs werden eingereiht wie ohne Viewer. Wer
+  zuerst kommt, macht den Schritt; der andere findet ihn erledigt. Wird der
+  Viewer geschlossen, bringt Cron den Lauf zu Ende.
+- **Ein frischer Fehler wird nicht sofort wiederholt.** Aus einer Abfrage
+  heraus startet eine gescheiterte Partitur frühestens nach 60 s neu, sonst
+  reichte die Nachfrage des Viewers direkt nach dem Fehler sie jedes Mal ein.
+
 Optional lässt sich in den Admin-Einstellungen die Vorab-Konvertierung beim
 Hochladen einschalten (`eager_conversion`).
 
@@ -294,7 +328,7 @@ gemeldet.
 
 | Tabelle | Inhalt |
 |---|---|
-| `scoreview_conversions` | `file_id`, `etag`, `status`, `error_code`, `error_message`, `format_version`, `backend`, `engine_version`, `title`, `composer`, `search_text`, `page_count`, `measure_count` |
+| `scoreview_conversions` | `file_id`, `etag`, `status`, `error_code`, `error_message`, `format_version`, `backend`, `engine_version`, `title`, `composer`, `search_text`, `page_count`, `measure_count`; für einen laufenden Sidecar-Lauf `next_step_at`, `sidecar_job`, `sidecar_deadline`, `fetched_files`, `busy_retries` ([Konvertierung und Cache](#konvertierung-und-cache)) |
 | `scoreview_annotations` | `file_id`, `user_id`, `content`, `visibility`, `measure_number`, `fraction`, `elid`, `anchor_etag`, `kind`, `stamp`, `target_parts`, `by_leader`, `end_measure` |
 | `scoreview_leaders` | `file_id`, `user_id`, `appointed_by`, `created_at` – ernannte Leitungen; die Eigentümerin steht nie darin ([E9](#e9-die-leitungsrolle-ergänzt-die-dateirechte)) |
 | `scoreview_follow` | `file_id` (Primärschlüssel: höchstens eine Sitzung je Datei), `leader_uid`, `started_at`, `heartbeat_at`, `version`, `state` ([E10](#e10-folgt-mir--ein-zustand-mit-zählern-abgefragt-oder-gepusht)) |
@@ -1411,7 +1445,9 @@ Ausweis ist der Token des Links im Header `X-ScoreView-Share`, geprüft in
 - **Ein Kontingent je Link** ([S4](#s4-teure-arbeit-ist-gedeckelt) für
   Besucher). Gezählt wird, wo tatsächlich ein Job eingereiht oder eine
   Variante gesetzt wird – die erste Einreihung wie jeder erneute Versuch nach
-  einem Fehler, nie eine bloße Abfrage oder ein fertiges Artefakt. Vorgabe
+  einem Fehler, nie eine bloße Abfrage oder ein fertiges Artefakt. Bringt die
+  Abfrage eines Besuchs die Konvertierung selbst voran, beginnt sie nur einen
+  Lauf, der als Job eingereiht und damit schon gezählt ist. Vorgabe
   20 je Stunde (`public_share_conversions_per_hour`, 1–500). Schlüssel ist
   der Hash des Tokens, nicht die IP: Ein Chor sitzt hinter einer Adresse.
   Darüber 429 `share_quota`, mit eigener Meldung im Viewer.
@@ -1491,6 +1527,11 @@ MuseScore selbst (`sidecar_renderer`, Voreinstellung `engine`, siehe
 [Zwei Renderer im Sidecar](#zwei-renderer-im-sidecar)). Auch das ist keine
 dritte Wahl neben den beiden Wegen, sondern eine Eigenschaft des Sidecar-Wegs;
 die App nennt den Renderer bei jedem Auftrag.
+
+Dass eine Statusabfrage einen Sidecar-Lauf voranbringen kann
+([Konvertierung und Cache](#konvertierung-und-cache)), ändert daran nichts: Der
+Controller fragt `ConvertScoreJob`, ohne den Weg zu kennen, und der Viewer
+fragt den Status ab wie immer.
 
 Welcher Weg gelaufen ist, wird beim Ablegen der Artefakte **aufgezeichnet**
 (Spalte `backend`) und im Viewer angezeigt. Das ist kein Aufweichen der

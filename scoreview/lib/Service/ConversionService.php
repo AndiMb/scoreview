@@ -7,6 +7,7 @@ namespace OCA\ScoreView\Service;
 use OCA\ScoreView\Db\ScoreConversion;
 use OCA\ScoreView\Db\ScoreConversionMapper;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\DB\Exception as DbException;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFile;
 
@@ -77,6 +78,14 @@ class ConversionService {
 	 */
 	public const STALE_AFTER_SECONDS = 1800;
 
+	/**
+	 * How long a claimed step (claim()) belongs to its process. Twice what a
+	 * single request to the sidecar may take (SidecarClient::
+	 * DEFAULT_TIMEOUT_SECONDS) and more, because keepClaim() renews it before
+	 * the next one; if the process dies, somebody else goes on after this.
+	 */
+	public const CLAIM_SECONDS = 120;
+
 	public function __construct(
 		private ScoreConversionMapper $mapper,
 		private ArtifactStore $store,
@@ -115,7 +124,12 @@ class ConversionService {
 		return $found;
 	}
 
-	public function createPending(int $fileId, string $etag): ScoreConversion {
+	/**
+	 * A new row. With `$claimed` its first step belongs to the caller, as
+	 * after claim(). Null when another process has just created it: the
+	 * unique index on (file_id, etag) lets one through.
+	 */
+	public function createPending(int $fileId, string $etag, bool $claimed = false): ?ScoreConversion {
 		$now = $this->time->getDateTime();
 		$conversion = new ScoreConversion();
 		$conversion->setFileId($fileId);
@@ -123,11 +137,81 @@ class ConversionService {
 		$conversion->setStatus(ScoreConversion::STATUS_PENDING);
 		$conversion->setCreatedAt($now);
 		$conversion->setUpdatedAt($now);
-		return $this->mapper->insert($conversion);
+		if ($claimed) {
+			$conversion->setNextStepAt($this->time->getTime() + self::CLAIM_SECONDS);
+		}
+		try {
+			return $this->mapper->insert($conversion);
+		} catch (DbException $e) {
+			if ($e->getReason() === DbException::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+				return null;
+			}
+			throw $e;
+		}
+	}
+
+	/**
+	 * Takes the next step of a run on the sidecar path. Cron and every open
+	 * viewer may try at the same moment; the one that gets true acts, the
+	 * others leave the row alone. Not before the step is due (isDue()).
+	 */
+	public function claim(ScoreConversion $conversion): bool {
+		return $conversion->getNextStepAt() <= $this->time->getTime() && $this->moveClaim($conversion);
+	}
+
+	/**
+	 * Before each further request of a claimed step, and before its result
+	 * is written: is the step still this process's? A process that was held
+	 * up past CLAIM_SECONDS may find that another has gone on - it must not
+	 * write then.
+	 */
+	public function keepClaim(ScoreConversion $conversion): bool {
+		// Nobody can take a claim that has not run out - no UPDATE per page.
+		return $conversion->getNextStepAt() - $this->time->getTime() > intdiv(self::CLAIM_SECONDS, 2)
+			|| $this->moveClaim($conversion);
+	}
+
+	private function moveClaim(ScoreConversion $conversion): bool {
+		// Always later than the old value: it is what tells the claims apart.
+		$until = max($this->time->getTime() + self::CLAIM_SECONDS, $conversion->getNextStepAt() + 1);
+		if (!$this->mapper->moveNextStep($conversion, $until)) {
+			return false;
+		}
+		$conversion->setNextStepAt($until);
+		return true;
+	}
+
+	/** Ends a claimed step that did not finish the run; the next one is due in `$seconds`. */
+	public function releaseClaim(ScoreConversion $conversion, int $seconds): void {
+		$conversion->setNextStepAt($this->time->getTime() + $seconds);
+		$this->mapper->update($conversion);
+	}
+
+	/**
+	 * Whether a run on the sidecar path waits to be submitted: turned away by
+	 * a busy sidecar and the time is up, or its process died before the
+	 * sidecar had it. 0 is a row that no step was ever claimed on - a local
+	 * run, or one from before the column.
+	 */
+	public function isDueForSubmission(ScoreConversion $conversion): bool {
+		return in_array($conversion->getStatus(), [ScoreConversion::STATUS_PENDING, ScoreConversion::STATUS_PROCESSING], true)
+			&& $conversion->getSidecarJob() === null
+			&& $conversion->getNextStepAt() > 0
+			&& $conversion->getNextStepAt() <= $this->time->getTime();
 	}
 
 	public function markProcessing(ScoreConversion $conversion): void {
+		$conversion->setSidecarJob(null);
+		$conversion->setFetchedFiles(0);
 		$this->updateStatus($conversion, ScoreConversion::STATUS_PROCESSING);
+	}
+
+	/** The sidecar has the score; from here on PollConversionJob or a viewer asks for the result. */
+	public function markSubmitted(ScoreConversion $conversion, string $jobId, int $deadline): void {
+		$conversion->setSidecarJob($jobId);
+		$conversion->setSidecarDeadline($deadline);
+		$conversion->setBusyRetries(0);
+		$this->releaseClaim($conversion, 1);
 	}
 
 	/**
@@ -136,14 +220,19 @@ class ConversionService {
 	 * updateStatus() setzt dabei `updated_at` neu - jede Warterunde ist damit
 	 * ein Lebenszeichen, und isStale() schlaegt nur zu, wenn die Kette
 	 * tatsaechlich abreisst (etwa ein Cron, der nicht mehr laeuft).
+	 *
+	 * @param int $seconds how long nobody submits it again, viewers included
 	 */
-	public function markWaiting(ScoreConversion $conversion): void {
+	public function markWaiting(ScoreConversion $conversion, int $seconds, int $busyRetries): void {
+		$conversion->setNextStepAt($this->time->getTime() + $seconds);
+		$conversion->setBusyRetries($busyRetries);
 		$this->updateStatus($conversion, ScoreConversion::STATUS_PENDING);
 	}
 
 	public function markError(ScoreConversion $conversion, string $message, string $errorCode = ScoreConversion::ERROR_UNKNOWN): void {
 		$conversion->setErrorMessage($message);
 		$conversion->setErrorCode($errorCode);
+		$this->endRun($conversion);
 		$this->updateStatus($conversion, ScoreConversion::STATUS_ERROR);
 	}
 
@@ -157,24 +246,52 @@ class ConversionService {
 	 * @param string $backend Welcher Weg das erzeugt hat (ConversionBackend).
 	 */
 	public function markReady(ScoreConversion $conversion, array $pageSvgs, string $midi, string $timingJson, string $measuresJson, string $metaJson, string $backend, ?string $engineVersion): void {
+		$this->beginArtifacts($conversion);
+		$artifacts = ['midi' => $midi, 'timing' => $timingJson, 'measures' => $measuresJson, 'meta' => $metaJson];
+		foreach (array_values($pageSvgs) as $i => $svg) {
+			$artifacts['page-' . ($i + 1)] = $svg;
+		}
+		foreach ($artifacts as $name => $content) {
+			$this->writeArtifact($conversion, $name, $content);
+		}
+		$this->finishArtifacts($conversion, count($pageSvgs), $metaJson, $backend, $engineVersion);
+	}
+
+	/**
+	 * markReady() in pieces, for a result that is fetched file by file and
+	 * possibly over several requests (Service\SidecarResult): begin, one
+	 * writeArtifact() per file, finish. Until finishArtifacts() the row is
+	 * not `ready`, so nothing half-written is ever delivered (isServable()).
+	 */
+	public function beginArtifacts(ScoreConversion $conversion): void {
 		// Variants of this version were checked against the base being
 		// replaced; a new base (another engine, a reconversion) may number
 		// its segments differently, and their mappings would point astray.
 		$this->variants->deleteForVersion($conversion->getFileId(), $conversion->getEtag());
-		$folder = $this->store->folderOrCreate((string)$conversion->getFileId(), $conversion->getEtag());
-		$this->store->writePages($folder, $pageSvgs);
-		$this->store->writeFile($folder, self::MIDI_FILE, $midi);
-		$this->store->writeFile($folder, self::TIMING_FILE, $timingJson);
-		$this->store->writeFile($folder, self::MEASURES_FILE, $measuresJson);
-		$this->store->writeFile($folder, self::META_FILE, $metaJson);
+	}
+
+	/** @param string $name as in the artifact route: `page-N` or a key of ARTIFACTS */
+	public function writeArtifact(ScoreConversion $conversion, string $name, string $content): void {
+		$page = ArtifactStore::pageNumber($name);
+		$this->store->writeFile(
+			$this->store->folderOrCreate((string)$conversion->getFileId(), $conversion->getEtag()),
+			$page !== null ? ArtifactStore::pageFileName($page) : self::ARTIFACTS[$name][0],
+			$content,
+		);
+	}
+
+	public function finishArtifacts(ScoreConversion $conversion, int $pageCount, string $metaJson, string $backend, ?string $engineVersion): void {
+		$folder = $this->store->folder((string)$conversion->getFileId(), $conversion->getEtag());
+		$this->store->removePagesAfter($folder, $pageCount);
 		$conversion->setBackend($backend);
 		$conversion->setEngineVersion($engineVersion === null ? null : substr($engineVersion, 0, 64));
 		$conversion->setFormatVersion(self::CURRENT_FORMAT_VERSION);
 		$this->applySearchFields($conversion, $metaJson);
 		// The pages actually written, not meta.json's own count: they are what
 		// the artifact route can serve.
-		$conversion->setPageCount(count($pageSvgs));
+		$conversion->setPageCount($pageCount);
 		$conversion->setMeasureCount(self::countsFromMeta($metaJson)['measureCount']);
+		$this->endRun($conversion);
 		$this->updateStatus($conversion, ScoreConversion::STATUS_READY);
 		$this->gcOldVersions($conversion->getFileId(), $conversion->getEtag());
 	}
@@ -330,13 +447,21 @@ class ConversionService {
 	 *
 	 * `updated_at` taugt als Alter des LAUFS, nicht nur der letzten Aenderung:
 	 * markProcessing() setzt es einmal, und waehrend der Konvertierung
-	 * schreibt niemand fort (PollConversionJob liest nur).
+	 * schreibt niemand fort (die Schritte dazwischen ruecken nur
+	 * `next_step_at` weiter).
 	 */
 	public function isStale(ScoreConversion $conversion): bool {
 		if (!in_array($conversion->getStatus(), [ScoreConversion::STATUS_PENDING, ScoreConversion::STATUS_PROCESSING], true)) {
 			return false;
 		}
 		return ($this->time->getTime() - $conversion->getUpdatedAt()->getTimestamp()) > self::STALE_AFTER_SECONDS;
+	}
+
+	/** Nothing is outstanding any more; a new run may be claimed at once. */
+	private function endRun(ScoreConversion $conversion): void {
+		$conversion->setSidecarJob(null);
+		$conversion->setBusyRetries(0);
+		$conversion->setNextStepAt($this->time->getTime());
 	}
 
 	private function updateStatus(ScoreConversion $conversion, string $status): void {

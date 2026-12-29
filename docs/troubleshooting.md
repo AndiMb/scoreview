@@ -412,20 +412,29 @@ line to bring it back. Beyond that:
 
 ## A score takes minutes to open the first time
 
-It opens in the end, only late, and the next time it opens at once. That is no
-fault: opening a score without a conversion queues the conversion, and cron
-runs it on its next pass – with the usual 5-minute cron up to 5 minutes later,
-on the sidecar path usually one pass more. Meanwhile, after two minutes, the
-viewer says that the first opening can take a while.
+It opens in the end, only late, and the next time it opens at once.
 
-A dedicated background job worker for ScoreView's jobs removes the wait; see
+**On the local path** that is no fault: opening a score without a conversion
+queues the conversion, and cron runs it on its next pass – with the usual
+5-minute cron up to 5 minutes later. Meanwhile, after two minutes, the viewer
+says that the first opening can take a while.
+
+**On the sidecar path** the open viewer moves the conversion along itself and
+does not wait for cron. Minutes then mean a long score with MuseScore as the
+renderer (about 6 s per page, see [Limits](limits.md#measured-values)), a
+sidecar that is busy with other scores, or a viewer in a background tab: a
+hidden page does not ask, and cron finishes the conversion instead.
+
+A dedicated background job worker for ScoreView's jobs removes the wait for
+cron; see
 [Installation, step 5](installation.md#optional-open-new-scores-without-waiting-for-cron).
 If the score never opens, see the next section.
 
 ## The conversion does not make progress
 
-Background jobs are not running. Nextcloud's default mode `ajax` is not
-reliable enough; it takes `cron` **and** a real cron invocation of `cron.php`:
+Background jobs are not running. On the local path no score is converted
+then; on the sidecar path only those that somebody keeps open. Nextcloud's
+default mode `ajax` is not reliable enough; it takes `cron` **and** a real cron invocation of `cron.php`:
 
 ```sh
 occ background:cron

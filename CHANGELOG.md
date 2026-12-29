@@ -20,6 +20,11 @@ All notable changes to ScoreView. The format follows
 
 ### Fixed
 
+- Sidecar: the first opening of a score no longer waits for cron. With the
+  usual 5-minute cron it took 5 to 10 minutes, because one cron run handed
+  the score to the sidecar and only the next one fetched the result. Now the
+  open viewer takes these steps itself; cron still finishes a conversion
+  whose viewer was closed. Works with the existing sidecar image.
 - Turn pages by listening: the cursor stays on a tapped note until the
   follower has heard something, instead of creeping on for a moment and
   being put back, and it no longer runs a little past the last note at

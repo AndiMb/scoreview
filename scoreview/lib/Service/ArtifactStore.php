@@ -84,7 +84,12 @@ class ArtifactStore {
 		foreach ($pageSvgs as $i => $svg) {
 			$this->writeFile($folder, self::pageFileName($i + 1), $svg);
 		}
-		for ($number = count($pageSvgs) + 1; $folder->fileExists(self::pageFileName($number)); $number++) {
+		$this->removePagesAfter($folder, count($pageSvgs));
+	}
+
+	/** What an earlier, longer run left behind the last page - see writePages(). */
+	public function removePagesAfter(ISimpleFolder $folder, int $last): void {
+		for ($number = $last + 1; $folder->fileExists(self::pageFileName($number)); $number++) {
 			$folder->getFile(self::pageFileName($number))->delete();
 		}
 	}
