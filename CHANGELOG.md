@@ -6,6 +6,8 @@ All notable changes to ScoreView. The format follows
 
 ## [Unreleased]
 
+## [1.35.0] – 2026-12-30
+
 ### Added
 
 - Setlists: a pedal leads on to the next piece. At the last line one more
