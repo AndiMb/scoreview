@@ -206,7 +206,7 @@ class ConvertScoreJob extends QueuedJob {
 		}
 
 		$due = $conversion !== null && $this->conversionService->isDueForSubmission($conversion);
-		if (!$due && (!$mayStart || !$this->conversionService->needsConversion($conversion) || $this->hasJustFailed($conversion))) {
+		if (!$due && (!$mayStart || !$this->isWanted($conversion) || $this->hasJustFailed($conversion))) {
 			return;
 		}
 		if ($this->beginRun($node, $conversion, $userId, $fileId, 0)) {
@@ -214,6 +214,19 @@ class ConvertScoreJob extends QueuedJob {
 			// it would run a score that failed a second time.
 			$this->jobList->remove(self::class, ['userId' => $userId, 'fileId' => $fileId]);
 		}
+	}
+
+	/**
+	 * needsConversion(), and besides it a finished score whose files are gone
+	 * from the cache: the status endpoint calls that one pending and queues
+	 * this job, so skipping it as finished would leave it pending for good.
+	 * Not part of needsConversion(), which a set list asks for every piece -
+	 * this looks into the storage.
+	 */
+	private function isWanted(?ScoreConversion $conversion): bool {
+		return $conversion === null
+			|| $this->conversionService->needsConversion($conversion)
+			|| ($conversion->getStatus() === ScoreConversion::STATUS_READY && !$this->conversionService->hasArtifacts($conversion));
 	}
 
 	private function hasJustFailed(?ScoreConversion $conversion): bool {
@@ -336,7 +349,7 @@ class ConvertScoreJob extends QueuedJob {
 				if ($conversion->getStatus() !== ScoreConversion::STATUS_PENDING || $conversion->getNextStepAt() > $this->time->getTime()) {
 					return;
 				}
-			} elseif (!$this->conversionService->needsConversion($conversion)
+			} elseif (!$this->isWanted($conversion)
 				&& ($this->backend->isLocal() || !$this->conversionService->isDueForSubmission($conversion))) {
 				// Bereits angestoßen oder fertig (z.B. NodeCreatedEvent UND
 				// NodeWrittenEvent für denselben Upload, oder Status-Endpunkt hat

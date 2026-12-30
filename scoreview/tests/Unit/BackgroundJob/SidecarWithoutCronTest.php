@@ -559,6 +559,42 @@ class SidecarWithoutCronTest extends TestCase {
 		$this->assertCount(1, $this->listed(ConvertScoreJob::class));
 	}
 
+	// --- A finished score whose cached files are gone -----------------------------
+
+	/** Converted once, then the cache folder removed behind the app's back. */
+	private function loseTheCache(): void {
+		$this->poll();
+		$this->now += 5;
+		$this->assertSame('ready', $this->poll()['status']);
+		$this->files = [];
+		$this->writes = [];
+		$this->now += 3600;
+	}
+
+	public function testAnOpenViewerConvertsAScoreWhoseCacheIsGone(): void {
+		$this->loseTheCache();
+
+		$this->assertSame('pending', $this->poll()['status']);
+		$this->now += 5;
+
+		$this->assertSame('ready', $this->poll()['status']);
+		$this->assertSame(2, $this->sidecar->submitted);
+		$this->assertStoredOnce();
+		$this->assertSame([], $this->jobs);
+	}
+
+	public function testCronConvertsAScoreWhoseCacheIsGone(): void {
+		$this->loseTheCache();
+		$this->jobList()->add(ConvertScoreJob::class, ['userId' => 'anna', 'fileId' => 42]);
+
+		$this->cron();
+		$this->now += 5;
+		$this->cron();
+
+		$this->assertSame(2, $this->sidecar->submitted);
+		$this->assertStoredOnce();
+	}
+
 	// --- An update of the app during a run -----------------------------------------
 
 	public function testAJobQueuedBeforeTheUpdateStillFetchesItsResult(): void {
