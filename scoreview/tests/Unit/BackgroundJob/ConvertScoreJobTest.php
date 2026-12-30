@@ -23,6 +23,7 @@ use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\IAppConfig;
 use OCP\ITempManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -54,7 +55,7 @@ class ConvertScoreJobTest extends TestCase {
 		$this->conversionService = $this->getMockBuilder(ConversionService::class)
 			->disableOriginalConstructor()
 			->onlyMethods(['find', 'createPending', 'markProcessing', 'markError', 'markWaiting', 'markReady', 'readArtifact', 'isCurrent',
-				'claim', 'keepClaim', 'markSubmitted', 'isDueForSubmission'])
+				'claim', 'keepClaim', 'markSubmitted', 'isDueForSubmission', 'hasArtifacts'])
 			->getMock();
 		$this->sidecarClient = $this->createMock(SidecarClient::class);
 		$this->localConverter = $this->createMock(LocalConverter::class);
@@ -287,6 +288,25 @@ class ConvertScoreJobTest extends TestCase {
 			->with($this->anything(), $this->anything(), ScoreConversion::ERROR_SIDECAR_BUSY);
 
 		$this->jobLaufenLassen(['busyRetry' => ConvertScoreJob::MAX_BUSY_RETRIES]);
+	}
+
+	/** @return array<string, array{bool, int}> */
+	public static function cacheStates(): array {
+		return ['files there' => [true, 0], 'files gone' => [false, 1]];
+	}
+
+	/** The status endpoint calls a finished score without files pending - the job must not call it finished. */
+	#[DataProvider('cacheStates')]
+	public function testAFinishedScoreIsConvertedAgainOnlyWhenItsFilesAreGone(bool $there, int $runs): void {
+		$this->backend = ConversionBackend::LOCAL;
+		$this->gefunden = $this->datensatz(ScoreConversion::STATUS_READY);
+		$this->conversionService->method('isCurrent')->willReturn(true);
+		$this->conversionService->method('hasArtifacts')->willReturn($there);
+		$this->tempManager->method('getTemporaryFile')->willReturn(tempnam(sys_get_temp_dir(), 'sv'));
+		$this->localConverter->expects($this->exactly($runs))->method('convert')
+			->willReturn(['pages' => ['<svg/>'], 'midi' => 'MThd', 'timing' => '{}', 'measures' => '{}', 'meta' => '{}']);
+
+		$this->jobLaufenLassen();
 	}
 
 	private function datensatz(string $status): ScoreConversion {

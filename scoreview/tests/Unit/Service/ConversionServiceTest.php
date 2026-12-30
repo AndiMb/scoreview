@@ -363,6 +363,24 @@ class ConversionServiceTest extends TestCase {
 		$this->assertSame($needed, $this->service()->needsConversion($conversion, $retryErrors));
 	}
 
+	// --- hasArtifacts: a cache removed behind the app's back ----------------
+
+	public function testHasArtifactsAsksForTheFolderAndItsMetaJson(): void {
+		$conversion = $this->fertig('local', '4.7.6-engine.3');
+		$conversion->setFileId(7);
+		$conversion->setEtag('e');
+		$folder = $this->createMock(ISimpleFolder::class);
+		$folder->method('fileExists')->willReturnOnConsecutiveCalls(true, false);
+		$root = $this->createMock(ISimpleFolder::class);
+		$root->method('getFolder')->willReturn($folder);
+		$folder->method('getFolder')->willReturn($folder);
+		$this->appData->method('getFolder')->willReturnOnConsecutiveCalls($root, $root, $this->throwException(new NotFoundException()));
+
+		$this->assertTrue($this->service()->hasArtifacts($conversion));
+		$this->assertFalse($this->service()->hasArtifacts($conversion), 'folder without meta.json');
+		$this->assertFalse($this->service()->hasArtifacts($conversion), 'no folder');
+	}
+
 	// --- Page and measure count as columns ----------------------------------
 
 	public function testCountsFromMetaReadOnlyNumbers(): void {

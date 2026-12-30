@@ -365,7 +365,9 @@ räumt dabei auch Seiten einer früheren, längeren Fassung im selben Ordner weg
 Die Schlüssel der Admin-Einstellungen zur Konvertierung stehen als Konstanten
 in `Service\ConversionConfig`, und ob eine Partitur (neu) konvertiert werden
 muss, beantwortet `ConversionService::needsConversion()` für den Job wie für
-das Vorkonvertieren einer Setliste.
+das Vorkonvertieren einer Setliste. Der Job sieht zusätzlich nach, ob die Dateien
+einer fertigen Partitur noch im Cache liegen (`hasArtifacts()`), und konvertiert
+sie sonst neu; der Setliste wäre dieser Blick in den Speicher je Stück zu teuer.
 
 Notizen hängen an einer **musikalischen** Position (Takt + Anteil im Takt), nicht
 an Pixelkoordinaten. Nur deshalb überstehen sie ein Neurendern und einen

@@ -25,6 +25,8 @@ All notable changes to ScoreView. The format follows
   the score to the sidecar and only the next one fetched the result. Now the
   open viewer takes these steps itself; cron still finishes a conversion
   whose viewer was closed. Works with the existing sidecar image.
+- A score whose cached files had been removed from the server's app data
+  stayed on "is being converted" for good. Opening it now converts it again.
 - Turn pages by listening: the cursor stays on a tapped note until the
   follower has heard something, instead of creeping on for a moment and
   being put back, and it no longer runs a little past the last note at

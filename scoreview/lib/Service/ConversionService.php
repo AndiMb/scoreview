@@ -471,6 +471,19 @@ class ConversionService {
 	}
 
 	/**
+	 * Whether the cached files of a ready row are still there - by meta.json,
+	 * like getPageCount(), so that the status endpoint and ConvertScoreJob
+	 * judge the same row alike.
+	 */
+	public function hasArtifacts(ScoreConversion $conversion): bool {
+		try {
+			return $this->store->folder((string)$conversion->getFileId(), $conversion->getEtag())->fileExists(self::META_FILE);
+		} catch (NotFoundException) {
+			return false;
+		}
+	}
+
+	/**
 	 * How many pages a ready conversion has - from its column, read on every
 	 * status poll of a ready score. Decoding meta.json for it (up to 250 KB)
 	 * was the price before the column; a row from before it is filled once
