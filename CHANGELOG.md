@@ -6,6 +6,8 @@ All notable changes to ScoreView. The format follows
 
 ## [Unreleased]
 
+## [1.35.1] – 2027-01-02
+
 ### Fixed
 
 - The ScoreView icon in the administration settings was white in the light
