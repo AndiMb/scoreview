@@ -29,6 +29,8 @@ class Section implements IIconSection {
 	}
 
 	public function getIcon(): string {
-		return $this->url->imagePath(Application::APP_ID, 'app.svg');
+		// Dark on purpose: Nextcloud inverts section icons itself in the dark
+		// theme. The white app.svg is for the app menu.
+		return $this->url->imagePath(Application::APP_ID, 'app-dark.svg');
 	}
 }
